@@ -861,3 +861,12 @@ def test_election_geography_contract():
         assert len(vals) > 3000 and max(vals) < 0.8
     change = lenses["first_round_turnout_change"]["values"]
     assert any(v is not None and v < 0 for v in change)
+
+
+def test_election_ux_contract():
+    view = (ROOT / "web" / "js" / "ext" / "advisors" / "views" / "election2027.js").read_text()
+    advisors = (ROOT / "web" / "js" / "ext" / "advisors" / "index.js").read_text()
+    assert "btn-election2027" in advisors and "switchTo(\"election2027\")" in advisors
+    assert "blackoutInfo" in view and "publishedAt < blackout.start" in view
+    assert "lensPercentile" in view and "higher than" in view
+    assert "data-compare" in view and "compareIds.length < 4" in view

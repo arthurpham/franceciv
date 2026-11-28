@@ -450,3 +450,45 @@ body.adv-tip-on #tooltip { display: none !important; }
 .elx-legend { display: flex; flex-wrap: wrap; gap: 4px 9px; padding: 0 16px 6px; font-size: 10px; color: var(--ink-dim); }
 .elx-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .elx-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.elx-controls .adv-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.elx-controls .adv-seg button { flex: none; white-space: nowrap; }
+.elx-controls .adv-select { flex: 1 1 128px; max-width: none; }
+.elx-controls .adv-select select { flex: 1; width: 100%; max-width: none; min-width: 78px; }
+.elx-lens em { display: block; margin-top: 2px; color: var(--ink-dim); font-size: 9.5px; font-style: normal; }
+.elx-bridge { margin: 10px 0; border-top: 1px solid rgba(201,164,92,.18); padding-top: 8px; }
+.elx-bridge h4 { margin: 0 0 5px; color: var(--gold-bright); font-family: var(--serif); font-weight: normal; font-size: 14px; }
+.elx-bridge .elx-measure { border: 1px solid rgba(201,164,92,.16); border-radius: 4px; margin: 4px 0; padding: 5px 8px; }
+.elx-compare { display: flex; flex-wrap: wrap; gap: 5px; padding: 10px 14px 4px; }
+.elx-compare button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 12px; border: 1px solid rgba(201,164,92,.28); background: rgba(0,0,0,.2); color: var(--ink-dim); font-size: 10.5px; cursor: pointer; }
+.elx-compare button i { width: 7px; height: 7px; border-radius: 50%; background: var(--ec); }
+.elx-compare button[aria-pressed="true"] { color: var(--ink); border-color: var(--ec); background: color-mix(in srgb, var(--ec) 18%, rgba(0,0,0,.28)); }
+.elx-matrixwrap { overflow-x: auto; margin: 7px 14px 8px; border: 1px solid rgba(201,164,92,.22); border-radius: 5px; }
+.elx-matrix { width: 100%; min-width: 440px; border-collapse: collapse; font-size: 10.5px; }
+.elx-matrix th, .elx-matrix td { padding: 5px 7px; border-bottom: 1px solid rgba(255,255,255,.06); vertical-align: top; }
+.elx-matrix thead th { color: var(--gold-bright); text-align: left; font-family: var(--serif); font-weight: normal; font-size: 11px; }
+.elx-matrix thead i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
+.elx-matrix tbody th { max-width: 190px; color: var(--ink); text-align: left; font-weight: normal; }
+.elx-matrix td { min-width: 58px; color: var(--ink-dim); }
+.elx-matrix td b { display: block; color: var(--gold-bright); font-size: 12px; }
+.elx-matrix td.v2 b, .elx-matrix td.v1 b { color: #8fd39b; }
+.elx-matrix td.v-1 b, .elx-matrix td.v-2 b { color: #e39a8d; }
+.elx-blackout { border-left-color: #e39a8d; background: rgba(227,154,141,.1); margin-top: 8px; }
+@media (max-width: 700px) {
+  .elx-controls { padding: 6px 8px; }
+  .elx-controls .adv-select span { font-size: 10px; }
+  .elx-candidate { margin: 8px 10px; }
+  .elx-territory { padding: 10px; }
+  .elx-matrixwrap, .elx-compare { margin-left: 10px; margin-right: 10px; padding-left: 0; padding-right: 0; }
+  .elx-question { margin: 0 10px 12px; }
+}
+@media (max-width: 700px) {
+  .elx-controls .adv-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; overflow: hidden; flex-basis: 100%; }
+  .elx-controls .adv-seg button { padding: 4px 5px; font-size: 11px; }
+  .elx-controls .adv-seg button:nth-child(3n) { border-right: none; }
+  .elx-controls .adv-seg button:nth-child(n+4) { border-top: 1px solid rgba(201,164,92,.3); }
+}
+@media (max-width: 700px) {
+  .elx-controls .adv-seg { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .elx-controls .adv-seg button { padding: 4px 1px; font-size: 9.7px; border-top: none; }
+  .elx-controls .adv-seg button:not(:last-child) { border-right: 1px solid rgba(201,164,92,.3); }
+}

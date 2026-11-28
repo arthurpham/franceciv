@@ -338,5 +338,19 @@ export function install(app) {
     },
   });
 
+  const electionButton = app.ui.addTopButton({
+    id: "btn-election2027",
+    icon: "🗳️",
+    label: "2027",
+    title: "Open the neutral Election 2027 advisor",
+    onClick: () => {
+      if (app.mode === "advisor" && current === "election2027") app.setMode(null);
+      else switchTo("election2027");
+    },
+  });
+  // This is a topical entry point rather than a secondary extension tool: keep it near the brand so it is
+  // visible in the first mobile top-bar viewport instead of after the horizontally distant built-in buttons.
+  if (electionButton) document.querySelector("#topbar .brand")?.after(electionButton);
+
   app.advisors = { list: ADVISORS, open: (id, params) => switchTo(id, params), get current() { return current; }, data: () => data, ensureData };
 }
