@@ -24,6 +24,7 @@ RUN_LAST = True
 # boundary and physical geography inputs use the conservative default or a longer cycle.
 DEFAULT_REFRESH_DAYS = 540
 REFRESH_DAYS = {
+    "fr_presidential_2027": 7,
     "fr_ev_charging": 45,
     "fr_mobile_network": 120,
     "fr_transit_frequency": 120,

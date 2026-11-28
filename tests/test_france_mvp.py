@@ -821,3 +821,43 @@ def test_i18n_contract():
         if isinstance(data.get("group"), dict) and data["group"].get("name"):
             assert data["group"]["name"] in translations
     assert lens_count >= 249
+
+
+def test_election_2027_contract():
+    data = web("election_2027.json")
+    candidates = data["candidates"]
+    assert len(candidates) >= 45
+    assert all(c["status"] in {"declare", "pressenti", "officiel"} for c in candidates)
+    assert [c["sortName"] for c in candidates] == sorted(c["sortName"] for c in candidates)
+    themes = {t["key"] for t in data["themes"]}
+    assert len(themes) == 17
+    measures = [m for c in candidates for m in c["measures"]]
+    assert len(measures) >= 1500
+    assert all(m["themeKey"] in themes and m["sourceIds"] for m in measures)
+    source_ids = set(data["sources"])
+    assert all(sid in source_ids for m in measures for sid in m["sourceIds"])
+    assert len(data["polls"]) >= 50
+    assert all(p.get("noticeUrl") and p.get("sampleSize") for p in data["polls"])
+    assert data["sponsorships"]["status"] == "awaiting_official_2027_feed"
+    ref = data["sponsorships"]["reference2022"]
+    arthaud = next(r for r in ref if r["candidate"] == "ARTHAUD Nathalie")
+    assert arthaud["sponsorships"] >= 500 and arthaud["departments"] >= 30
+    assert len(data["themeContext"]) == 17
+    assert any(rule.startswith("Campaign measures are national") for rule in data["editorialRules"])
+
+
+def test_election_geography_contract():
+    data = web("election_geography.json")
+    lenses = {l["id"]: l for l in data["lenses"]}
+    years = sorted(k.rsplit("_", 1)[-1] for k in lenses if k.startswith("first_round_leader_"))
+    assert len(lenses) == 4 * len(years) + 13  # turnout/fragmentation/margin/leader per year, one change row, latest-candidate shares
+    leader = lenses["first_round_leader_2022"]
+    assert leader["format"] == "category" and len(leader["categories"]) == 12
+    assert sum(v is not None for v in leader["values"]) > 3000
+    shares = [l for k, l in lenses.items() if k.startswith("first_round_2022_") and k != "first_round_leader_2022"]
+    assert len(shares) == 12
+    for lens in shares:
+        vals = [v for v in lens["values"] if v is not None]
+        assert len(vals) > 3000 and max(vals) < 0.8
+    change = lenses["first_round_turnout_change"]["values"]
+    assert any(v is not None and v < 0 for v in change)

@@ -32,6 +32,7 @@ export function fmtValue(format, v, unit) {
     case "eur": return Math.abs(v) >= 1e6 ? money(v) : dollars(v);
     case "money": return money(v);
     case "pct": return pct(v);
+    case "pp": return `${(v * 100).toFixed(1)} pts`;
     case "signed": return signedPct(v);
     case "lq": return `×${v.toFixed(2)}`;
     case "ratio": return `×${v.toFixed(1)}`;
