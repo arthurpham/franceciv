@@ -1,6 +1,6 @@
 // Election 2027 advisor: sourced national campaign measures beside independent territorial context.
 import { esc } from "../core/util.js";
-import { section, tiles, segmented, selectBox, lensButton } from "../core/view.js";
+import { tiles, segmented, selectBox } from "../core/view.js";
 import { fmtValue } from "../core/fmt.js";
 
 const STATUS = { declare: "Declared", pressenti: "Potential", retire: "Withdrawn", officiel: "Official" };
@@ -9,6 +9,13 @@ const NEUTRAL_COLORS = ["#d8a24a", "#6aa7d8", "#76b985", "#c97878", "#a98bd4", "
 const colorFor = (id) => NEUTRAL_COLORS[[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % NEUTRAL_COLORS.length];
 const fullName = (c) => `${c.firstName || ""} ${c.lastName || ""}`.trim() || c.id;
 const dateFr = (s) => s ? new Date(`${s}T12:00:00Z`).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "–";
+const addDays = (iso, days) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+const parisISODate = (date = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+const STANCE_SHORT = { "2": "++", "1": "+", "0": "0", "-1": "−", "-2": "−−" };
 
 function sourceLink(doc, ids) {
   const s = (ids || []).map((id) => doc.sources[id]).find((x) => x?.url);
@@ -36,6 +43,8 @@ export async function mount(ctx) {
   let query = "";
   let hypothesisId = null;
   let selectedCell = app.state.inspectCell ?? app.state.selectedCity?.cell ?? -1;
+  let selectedLabel = app.state.selectedCity?.name || (app.state.selectedState != null ? app.data.states?.[app.state.selectedState]?.name : null) || null;
+  let compareIds = null;
 
   el.insertAdjacentHTML("beforeend", tiles([
     { label: "Tracked candidates", value: String(candidates.length), sub: "Declared and potential; withdrawn candidates are excluded" },
@@ -100,6 +109,29 @@ export async function mount(ctx) {
       </details>`).join("")}</article>`).join("");
   }
 
+  function lensPercentile(lens, value) {
+    if (value == null || !lens?.values) return null;
+    const vals = lens.values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+    if (vals.length < 20) return null;
+    let lo = 0, hi = vals.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (vals[mid] <= value) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo / vals.length;
+  }
+  function blackoutInfo() {
+    const today = parisISODate();
+    for (const [key, label] of [["round1", "first round"], ["round2", "second round"]]) {
+      const day = doc.election?.[key];
+      if (!day) continue;
+      const start = addDays(day, -7);
+      if (today >= start && today <= day) return { start, end: day, label };
+    }
+    return null;
+  }
+
   function contextValues() {
     const cell = selectedCell;
     const mappings = (doc.themeContext || []).find((x) => x.themeKey === themeKey)?.lenses || [];
@@ -112,11 +144,19 @@ export async function mount(ctx) {
   function drawTerritory() {
     const rows = contextValues();
     const available = rows.filter((r) => r.lens);
-    const cellText = selectedCell >= 0 ? `hex ${selectedCell}` : "no hex selected yet";
-    return `<div class="elx-territory"><p class="adv-note"><b>Independent local context.</b> Click a hex or city on the map, then activate a lens. These values describe ${esc(cellText)}; they do not estimate any proposal's effect.</p>
-      <div class="elx-lensgrid">${available.map((r) => `<button type="button" class="elx-lens" data-lens="${esc(r.id)}" title="Activate ${esc(r.lens.name)}">
-        <span>${esc(r.lens.name)}</span><b>${r.value == null ? "no local data" : esc(fmtValue(r.lens.format, r.value, r.lens.unit))}</b></button>`).join("")}</div>
+    const where = selectedLabel || (selectedCell >= 0 ? `hex ${selectedCell}` : null);
+    const chosen = candidateId !== "all" ? byCandidate.get(candidateId) : null;
+    const proposals = chosen ? (chosen.measures || []).filter((m) => m.themeKey === themeKey).slice(0, 4) : [];
+    return `<div class="elx-territory"><p class="adv-note"><b>Independent local context.</b> ${where ? `Values shown for <b>${esc(where)}</b>.` : "Click a hex or city on the map to localise the values."} They do not estimate any proposal's effect.</p>
+      <div class="elx-lensgrid">${available.map((r) => {
+        const pct = lensPercentile(r.lens, r.value);
+        return `<button type="button" class="elx-lens" data-lens="${esc(r.id)}" title="Activate ${esc(r.lens.name)}">
+        <span>${esc(r.lens.name)}</span><b>${r.value == null ? "no local data" : esc(fmtValue(r.lens.format, r.value, r.lens.unit))}</b>
+        ${pct == null || r.value == null ? "" : `<em>higher than ${(pct * 100).toFixed(0)}% of measured hexes</em>`}</button>`;
+      }).join("")}</div>
       ${available.length ? "" : empty("None of the curated lenses for this theme exists in the current catalog yet.")}
+      <div class="elx-bridge"><h4>National proposals in this theme</h4>
+      ${chosen ? (proposals.length ? proposals.map((m) => `<details class="elx-measure"><summary>${esc(m.title)}</summary><p>${esc(m.detail || "")}</p><div class="elx-src">${esc(m.kind || "measure")} · ${sourceLink(doc, m.sourceIds)}</div></details>`).join("") : `<p class="adv-empty">No documented measure for ${esc(fullName(chosen))} in this theme.</p>`) : `<p class="adv-empty">Choose one candidate above to place national measures beside these local measurements. Candidate order remains alphabetical; coverage is documentation coverage only.</p>`}</div>
       <div class="adv-callout">Suggested lenses are manually curated. Candidate proposals remain national positions; no local support or impact is inferred.</div></div>`;
   }
 
@@ -124,24 +164,42 @@ export async function mount(ctx) {
     const questions = (doc.questionnaire?.questions || []).filter((q) => q.themeKey === themeKey && (candidateId === "all" || q.stances?.[candidateId]));
     if (!questions.length) return empty("No questionnaire position is documented for this filter.");
     const shownCandidates = filteredCandidates().filter((c) => questions.some((q) => q.stances?.[c.id]));
-    return questions.slice(0, 12).map((q) => `<section class="elx-question"><h4>${esc(q.statement)}</h4>
+    if (!compareIds) compareIds = shownCandidates.slice(0, 4).map((c) => c.id);
+    compareIds = compareIds.filter((id) => shownCandidates.some((c) => c.id === id));
+    for (const c of shownCandidates) {
+      if (compareIds.length) break;
+      if (!compareIds.includes(c.id)) compareIds.push(c.id);
+    }
+    const compared = compareIds.map((id) => byCandidate.get(id)).filter(Boolean);
+    const matrix = compared.length ? `<div class="elx-matrixwrap"><table class="elx-matrix"><thead><tr><th>Question</th>${compared.map((c) => `<th><i style="background:${colorFor(c.id)}"></i>${esc(fullName(c))}</th>`).join("")}</tr></thead><tbody>
+      ${questions.slice(0, 12).map((q) => `<tr><th>${esc(q.statement)}</th>${compared.map((c) => {
+        const st = q.stances?.[c.id];
+        const label = st ? STANCE[String(st.value)] || st.value : "—";
+        return `<td class="v${st?.value ?? "x"}" title="${esc(st?.note || "No documented position")}"><b>${esc(st ? STANCE_SHORT[String(st.value)] || "0" : "—")}</b><span>${esc(label)}</span></td>`;
+      }).join("")}</tr>`).join("")}</tbody></table></div>
+      <p class="adv-note">Select up to four candidates for the comparison matrix. French source wording remains canonical; candidate order is alphabetical.</p>` : "";
+    return `<div class="elx-compare">${shownCandidates.map((c) => `<button type="button" data-compare="${esc(c.id)}" aria-pressed="${compareIds.includes(c.id)}" style="--ec:${colorFor(c.id)}"><i></i>${esc(fullName(c))}</button>`).join("")}</div>
+      ${matrix}
+      ${questions.slice(0, 12).map((q) => `<section class="elx-question"><h4>${esc(q.statement)}</h4>
       ${q.context ? `<p class="elx-qcontext">${esc(q.context)}</p>` : ""}
-      <div class="elx-stances">${shownCandidates.map((c) => {
+      <div class="elx-stances">${compared.map((c) => {
         const st = q.stances?.[c.id];
         if (!st) return "";
         return `<div class="elx-stance" style="--ec:${colorFor(c.id)}"><b>${esc(fullName(c))}</b><span class="v${st.value}">${esc(STANCE[String(st.value)] || st.value)}</span><p>${esc(st.note || "")}</p><div class="elx-src">${sourceLink(doc, st.sourceIds)}</div></div>`;
-      }).join("")}</div></section>`).join("");
+      }).join("")}</div></section>`).join("")}`;
   }
 
   function pollRows() {
-    const polls = [...(doc.polls || [])].sort((a, b) => String(b.fieldworkEnd).localeCompare(String(a.fieldworkEnd)));
+    const blackout = blackoutInfo();
+    let polls = [...(doc.polls || [])].sort((a, b) => String(b.fieldworkEnd).localeCompare(String(a.fieldworkEnd)));
+    if (blackout) polls = polls.filter((p) => !p.publishedAt || p.publishedAt < blackout.start);
     const choices = [];
     for (const p of polls) for (const h of p.hypotheses || []) {
       const key = `${p.institute}::${h.label}`;
       if (!choices.some((x) => x.key === key)) choices.push({ key, label: `${p.institute} — ${h.label}`, institute: p.institute, hypothesis: h.label });
     }
     if (!hypothesisId && choices.length) hypothesisId = choices[0].key;
-    return { polls, choices };
+    return { polls, choices, blackout };
   }
   function pollTrend(series, candidateIds) {
     const rows = [...series].sort((a, b) => String(a.p.fieldworkEnd).localeCompare(String(b.p.fieldworkEnd)));
@@ -161,14 +219,16 @@ export async function mount(ctx) {
       const path = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
       return `<path d="${path}" fill="none" stroke="${colorFor(cid)}" stroke-width="2"/>${pts.map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="2.5" fill="${colorFor(cid)}"><title>${p[2].toFixed(1)}%</title></circle>`).join("")}`;
     };
+    const dateLabel = (t) => new Date(t).toLocaleDateString(undefined, { month: "short", year: "numeric" });
     return `<svg class="elx-trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Poll trend for the selected institute and hypothesis">
       <line x1="${L}" x2="${W - 6}" y1="${H - B}" y2="${H - B}" stroke="#607080"/><line x1="${L}" x2="${L}" y1="8" y2="${H - B}" stroke="#607080"/>
       <text x="4" y="${y(maxV / 1.08)}" fill="#9fb2c0" font-size="9">${maxV.toFixed(0)}%</text>
+      <text x="${L}" y="${H - 6}" fill="#9fb2c0" font-size="9">${esc(dateLabel(minT))}</text><text x="${W - 8}" y="${H - 6}" text-anchor="end" fill="#9fb2c0" font-size="9">${esc(dateLabel(maxT))}</text>
       ${candidateIds.map(line).join("")}</svg>
       <div class="elx-legend">${candidateIds.map((cid) => { const c = byCandidate.get(cid); return `<span><i style="background:${colorFor(cid)}"></i>${esc(c ? fullName(c) : cid)}</span>`; }).join("")}</div>`;
   }
   function drawPolls() {
-    const { polls, choices } = pollRows();
+    const { polls, choices, blackout } = pollRows();
     const choice = choices.find((x) => x.key === hypothesisId) || choices[0];
     if (!choice) return empty("No polling hypothesis is available.");
     const series = polls.map((p) => ({ p, h: (p.hypotheses || []).find((h) => p.institute === choice.institute && h.label === choice.hypothesis) })).filter((x) => x.h);
@@ -177,7 +237,8 @@ export async function mount(ctx) {
     const rows = [...latest.h.results].sort((a, b) => b.value - a.value).slice(0, 12);
     const max = Math.max(...rows.map((r) => r.value), 1);
     const trendCandidates = rows.slice(0, 5).map((r) => r.candidateId);
-    return `<div class="adv-row elx-pollctl"><label class="adv-select"><span>Institute + hypothesis</span><select id="elx-hypo">${choices.map((h) => `<option value="${esc(h.key)}"${h.key === choice.key ? " selected" : ""}>${esc(h.label)}</option>`).join("")}</select></label></div>
+    const frozen = blackout ? `<div class="adv-callout elx-blackout"><b>Poll display frozen.</b> FranceCiv conservatively shows only surveys published before ${esc(dateFr(blackout.start))} during the week before the ${esc(blackout.label)}. Existing surveys retain fieldwork, publication, institute and notice metadata.</div>` : "";
+    return `${frozen}<div class="adv-row elx-pollctl"><label class="adv-select"><span>Institute + hypothesis</span><select id="elx-hypo">${choices.map((h) => `<option value="${esc(h.key)}"${h.key === choice.key ? " selected" : ""}>${esc(h.label)}</option>`).join("")}</select></label></div>
       <p class="adv-note">Latest matching survey: <b>${esc(latest.p.institute)}</b>, fieldwork ${esc(latest.p.fieldworkStart)}–${esc(latest.p.fieldworkEnd)}, sample ${esc(latest.p.sampleSize)}. A poll is an intention at one date, not a forecast.</p>
       ${pollTrend(series, trendCandidates)}
       <p class="adv-note">${series.length} wave${series.length > 1 ? "s" : ""} for this exact institute/hypothesis label. No unlike institutes or hypotheses are averaged.</p>
@@ -206,7 +267,7 @@ export async function mount(ctx) {
 
   function draw() {
     themeSel.el.style.display = ["measures", "territory", "positions"].includes(tab) ? "" : "none";
-    candidateSel.el.style.display = ["measures", "positions"].includes(tab) ? "" : "none";
+    candidateSel.el.style.display = ["measures", "positions", "territory"].includes(tab) ? "" : "none";
     statusSel.el.style.display = ["measures", "positions"].includes(tab) ? "" : "none";
     search.style.display = tab === "measures" ? "" : "none";
     host.innerHTML = tab === "measures" ? drawMeasures() : tab === "territory" ? drawTerritory() : tab === "positions" ? drawPositions() : tab === "polls" ? drawPolls() : tab === "sponsorships" ? drawSponsorships() : drawAgenda();
@@ -214,6 +275,13 @@ export async function mount(ctx) {
   host.addEventListener("click", (e) => {
     const b = e.target.closest("[data-lens]");
     if (b) ctx.setLens(b.dataset.lens);
+    const cb = e.target.closest("[data-compare]");
+    if (cb) {
+      const id = cb.dataset.compare;
+      if (compareIds.includes(id)) compareIds = compareIds.filter((x) => x !== id);
+      else if (compareIds.length < 4) compareIds = [...compareIds, id];
+      draw();
+    }
   });
   host.addEventListener("change", (e) => {
     if (e.target.id === "elx-hypo") { hypothesisId = e.target.value; draw(); }
@@ -223,8 +291,9 @@ export async function mount(ctx) {
 
   return {
     onMapClick(ev) {
-      if (ev.cell >= 0) {
+      if (ev.cell >= 0 && (ev.city || ev.state != null)) {
         selectedCell = ev.cell;
+        selectedLabel = ev.city?.name || (ev.state != null ? app.data.states?.[ev.state]?.name : null) || null;
         if (tab === "territory") draw();
       }
       return false;
