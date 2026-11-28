@@ -1,0 +1,87 @@
+name: Election data refresh
+
+on:
+  schedule:
+    # Daily at 03:20 UTC. The job skips most days before the official-campaign period,
+    # then becomes daily as sponsorships, candidate status, measures and polls accelerate.
+    - cron: "20 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: election-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Decide whether this scheduled run is due
+        id: due
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo run=true >> "$GITHUB_OUTPUT"
+          elif [ "$(date -u +%Y%m%d)" -ge 20270301 ] || [ "$(date -u +%u)" = 1 ]; then
+            echo run=true >> "$GITHUB_OUTPUT"
+          else
+            echo run=false >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore pipeline data cache
+        if: steps.due.outputs.run == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/raw
+            data/interim
+          key: franceciv-pipeline-election-restore
+          restore-keys: franceciv-pipeline-
+      - name: Refresh Election 2027 data
+        if: steps.due.outputs.run == 'true'
+        env:
+          PYTHONPATH: .
+        run: |
+          if [ ! -f data/interim/_world.json ]; then
+            uv run python -m pipeline all
+          else
+            uv run python -m pipeline fetch fr_presidential_2027 fr_elections
+            uv run python -m pipeline process fr_presidential_2027 fr_elections
+            uv run python -m pipeline build election_2027 election_geography catalog trust --force
+            uv run python scripts/update_i18n.py
+            uv run pytest -q
+            uv run python -m pipeline check
+          fi
+      - name: Create or update refresh PR
+        if: steps.due.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: bot/election-2027-data-refresh
+        run: |
+          if [ -z "$(git status --porcelain web/data/election_2027.json web/data/election_geography.json web/data/sources.json web/data/trust.json web/data/i18n_fr.json)" ]; then
+            echo "No election data changes after refresh."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$BRANCH" || true
+          git checkout -B "$BRANCH"
+          git add web/data/election_2027.json web/data/election_geography.json web/data/sources.json web/data/trust.json web/data/i18n_fr.json
+          git commit -m "Refresh Election 2027 data"
+          git push --force-with-lease origin "$BRANCH"
+          existing=$(gh pr list --state open --head "$BRANCH" --json number --jq '.[0].number // empty')
+          summary="Automated Election 2027 refresh. Before March 2027 it runs weekly; from March 2027 it runs daily. Validation: pytest and pipeline check completed in the workflow."
+          if [ -n "$existing" ]; then
+            gh pr comment "$existing" --body "$summary"
+          else
+            gh pr create --title "Election 2027 data refresh" --body "$summary" --base main --head "$BRANCH"
+          fi
