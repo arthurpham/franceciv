@@ -41,7 +41,7 @@ class FrenchRoadAccidents(Source):
                 lat, lon = num(r.get("lat")), num(r.get("long"))
                 if lat is None or lon is None:
                     continue
-                accidents[r["Num_Acc"]] = {"lon": lon, "lat": lat}
+                accidents[r["Num_Acc"]] = {"lon": lon, "lat": lat, "night": r.get("lum") in {"3", "4", "5"}, "urban": r.get("agg") == "1", "intersection": r.get("int") not in {"", "1"}}
         counts = defaultdict(Counter)
         with open(self.raw_dir / FILES["usagers"][1], encoding="utf-8-sig", newline="") as f:
             for r in csv.DictReader(f, delimiter=";"):
