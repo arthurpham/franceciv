@@ -884,6 +884,10 @@ def test_lycee_outcomes_contract():
     data=web("lycee_outcomes.json");assert data["sources"]==["fr_lycee_outcomes"] and len(data["lenses"])==4 and data["matched_school_rows"]>1500
 
 
+def test_lycee_pro_outcomes_contract():
+    data=web("lycee_pro_outcomes.json");assert data["sources"]==["fr_lycee_pro_outcomes"] and len(data["lenses"])==4 and data["matched_school_rows"]>1000
+
+
 def test_election_geography_contract():
     data = web("election_geography.json")
     lenses = {l["id"]: l for l in data["lenses"]}
