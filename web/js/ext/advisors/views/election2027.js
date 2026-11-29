@@ -142,6 +142,21 @@ export async function mount(ctx) {
       return { ...m, lens, value };
     });
   }
+  function lensDisplay(lens, value) {
+    if (value == null) return "no local data";
+    if (lens?.format === "category") return lens.categories?.[value]?.name || "–";
+    return fmtValue(lens?.format, value, lens?.unit);
+  }
+  function electionContextRows() {
+    const years = [...app.lensById.keys()].map((id) => id.match(/^second_round_turnout_(\d{4})$/)?.[1]).filter(Boolean).sort();
+    const year = years.at(-1);
+    if (!year || selectedCell < 0) return { year, rows: [] };
+    const ids = [
+      `first_round_turnout_${year}`, `first_round_leader_${year}`,
+      `second_round_turnout_${year}`, `second_round_macron_${year}`, `second_round_le_pen_${year}`, "second_round_macron_change",
+    ];
+    return { year, rows: ids.map((id) => ({ id, lens: app.lensById.get(id), value: app.lensById.get(id)?.values?.[selectedCell] })).filter((r) => r.lens) };
+  }
   function drawTerritory() {
     const rows = contextValues();
     const available = rows.filter((r) => r.lens);
@@ -156,6 +171,7 @@ export async function mount(ctx) {
         ${pct == null || r.value == null ? "" : `<em>higher than ${(pct * 100).toFixed(0)}% of measured hexes</em>`}</button>`;
       }).join("")}</div>
       ${available.length ? "" : empty("None of the curated lenses for this theme exists in the current catalog yet.")}
+      ${(() => { const er = electionContextRows(); return er.rows.length ? `<div class="elx-bridge"><h4>Historical election results here (${esc(er.year)})</h4><div class="elx-lensgrid">${er.rows.map((r) => `<button type="button" class="elx-lens" data-lens="${esc(r.id)}" aria-pressed="${app.state.lens?.id === r.id}" title="Activate ${esc(r.lens.name)}"><span>${esc(r.lens.name)}</span><b>${esc(lensDisplay(r.lens, r.value))}</b></button>`).join("")}</div><p class="adv-note">Official commune results spatially distributed over hexes. They describe ballots cast then, not current support.</p></div>` : ""; })()}
       <div class="elx-bridge"><h4>National proposals in this theme</h4>
       ${chosen ? (proposals.length ? proposals.map((m) => `<details class="elx-measure"><summary>${esc(m.title)}</summary><p>${esc(m.detail || "")}</p><div class="elx-src">${esc(m.kind || "measure")} · ${sourceLink(doc, m.sourceIds)}</div></details>`).join("") : `<p class="adv-empty">No documented measure for ${esc(fullName(chosen))} in this theme.</p>`) : `<p class="adv-empty">Choose one candidate above to place national measures beside these local measurements. Candidate order remains alphabetical; coverage is documentation coverage only.</p>`}</div>
       <div class="adv-callout">Suggested lenses are manually curated. Candidate proposals remain national positions; no local support or impact is inferred.</div></div>`;

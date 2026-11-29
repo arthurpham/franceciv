@@ -853,7 +853,7 @@ def test_election_geography_contract():
     data = web("election_geography.json")
     lenses = {l["id"]: l for l in data["lenses"]}
     years = sorted(k.rsplit("_", 1)[-1] for k in lenses if k.startswith("first_round_leader_"))
-    assert len(lenses) == 4 * len(years) + 13  # turnout/fragmentation/margin/leader per year, one change row, latest-candidate shares
+    assert len(lenses) == 9 * len(years) + 15  # first-round rows plus five second-round rows per year and two change rows
     leader = lenses["first_round_leader_2022"]
     assert leader["format"] == "category" and len(leader["categories"]) == 12
     assert sum(v is not None for v in leader["values"]) > 3000
@@ -864,6 +864,14 @@ def test_election_geography_contract():
         assert len(vals) > 3000 and max(vals) < 0.8
     change = lenses["first_round_turnout_change"]["values"]
     assert any(v is not None and v < 0 for v in change)
+    winner = lenses["second_round_winner_2022"]
+    assert winner["format"] == "category" and [c["name"] for c in winner["categories"]] == ["Emmanuel Macron", "Marine Le Pen"]
+    assert sum(v is not None for v in winner["values"]) > 3000
+    macron = [v for v in lenses["second_round_macron_2022"]["values"] if v is not None]
+    le_pen = [v for v in lenses["second_round_le_pen_2022"]["values"] if v is not None]
+    assert len(macron) == len(le_pen) > 3000
+    assert 0.45 < sum(macron) / len(macron) < 0.75
+    assert any(v is not None and v != 0 for v in lenses["second_round_macron_change"]["values"])
 
 
 def test_election_ux_contract():
@@ -872,6 +880,7 @@ def test_election_ux_contract():
     assert "btn-election2027" in advisors and "switchTo(\"election2027\")" in advisors
     assert "blackoutInfo" in view and "publishedAt < blackout.start" in view
     assert "lensPercentile" in view and "higher than" in view
+    assert "Historical election results here" in view and "second_round_macron_change" in view
     assert "data-compare" in view and "compareIds.length < 4" in view
 
 
