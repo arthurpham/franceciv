@@ -861,6 +861,16 @@ def test_road_safety_contract():
     assert len(deaths) > 3000 and max(deaths) < 1000
 
 
+def test_education_depth_contract():
+    data = web("education_depth.json")
+    assert data["sources"] == ["fr_education_ips"] and len(data["lenses"]) == 3
+    assert data["school_rows"] > 6000 and data["matched_school_rows"] > 6000
+    ids = {l["id"] for l in data["lenses"]}
+    assert ids == {"school_ips", "school_low_ips_share", "school_private_public_ips_gap"}
+    vals = [v for v in next(l for l in data["lenses"] if l["id"] == "school_ips")["values"] if v is not None]
+    assert len(vals) > 2500 and 70 < sum(vals) / len(vals) < 130
+
+
 def test_election_geography_contract():
     data = web("election_geography.json")
     lenses = {l["id"]: l for l in data["lenses"]}
