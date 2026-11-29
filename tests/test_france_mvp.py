@@ -870,3 +870,36 @@ def test_election_ux_contract():
     assert "blackoutInfo" in view and "publishedAt < blackout.start" in view
     assert "lensPercentile" in view and "higher than" in view
     assert "data-compare" in view and "compareIds.length < 4" in view
+
+
+def test_election_activation_fixtures(tmp_path):
+    from pipeline.build.election_2027 import normalize_sponsorship_rows
+    from pipeline.build.election_geography import slug_name
+    from pipeline.sources.fr_elections import FrenchElections
+
+    rows = [
+        {"Candidat": "ALPHA A", "Departement": "01", "DatePublication": "2027-02-01"},
+        {"Candidat": "ALPHA A", "Departement": "01", "DatePublication": "2027-02-03"},
+        {"Candidat": "ALPHA A", "Departement": "971", "DatePublication": "2027-02-04"},
+    ]
+    norm = normalize_sponsorship_rows(rows)
+    assert norm == [{"candidate": "ALPHA A", "sponsorships": 3, "departments": 2, "latestPublication": "2027-02-04"}]
+    assert slug_name("MÉLENCHON") == "melenchon"
+    assert slug_name("DUPONT-AIGNAN") == "dupont_aignan"
+
+    vals = [""] * 28
+    vals[0], vals[2] = "01", "001"
+    vals[5], vals[6], vals[8], vals[16] = "100", "30", "70", "65"
+    vals[21], vals[23] = "ALPHA", "40"
+    path = tmp_path / "synthetic-2027.txt"
+    path.write_text(";".join(vals) + "\n", encoding="cp1252")
+    parsed = FrenchElections().process_first_round_text(path)
+    assert parsed["01001"]["valid"] == 65 and parsed["01001"]["candidates"] == {"ALPHA": 40}
+
+    latest = "2027"
+    lens = lambda lid: {"id": lid, "categories": [{"name": "A"}, {"name": "B"}], "values": [1] * 3001}
+    doc = {"lenses": [lens("first_round_leader_2027"), lens("first_round_2027_alpha"), lens("first_round_2027_beta")]}
+    (tmp_path / "election_geography.json").write_text(json.dumps(doc))
+    from pipeline.build.election_geography import check
+    assert check(tmp_path)[0][0] == "PASS"
+    assert latest == "2027"

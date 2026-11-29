@@ -492,3 +492,8 @@ body.adv-tip-on #tooltip { display: none !important; }
   .elx-controls .adv-seg button { padding: 4px 1px; font-size: 9.7px; border-top: none; }
   .elx-controls .adv-seg button:not(:last-child) { border-right: 1px solid rgba(201,164,92,.3); }
 }
+.elx-sponsorow { grid-template-columns: 128px 1fr 58px; }
+.elx-sponsorow small { grid-column: 1 / -1; color: var(--ink-dim); font-size: 9.5px; margin-top: -3px; }
+@media (max-width: 700px) { .elx-sponsorow { grid-template-columns: 92px 1fr 54px; } }
+.elx-lens[aria-pressed="true"] { border-color: var(--gold-bright); box-shadow: inset 3px 0 0 var(--gold-bright); }
+.elx-lens:focus-visible, .elx-compare button:focus-visible, .elx-measure summary:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 1px; }

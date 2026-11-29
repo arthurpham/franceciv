@@ -49,7 +49,7 @@ export async function mount(ctx) {
   el.insertAdjacentHTML("beforeend", tiles([
     { label: "Tracked candidates", value: String(candidates.length), sub: "Declared and potential; withdrawn candidates are excluded" },
     { label: "Sourced measures", value: String(candidates.reduce((a, c) => a + (c.measures?.length || 0), 0)), sub: "Coverage is documentation coverage, not a ranking" },
-    { label: "First round", value: dateFr(doc.election?.round1), sub: "Official candidate list is not yet published" },
+    { label: "First round", value: dateFr(doc.election?.round1), sub: candidates.some((c) => c.status === "officiel") ? "Official candidate list published" : "Official candidate list is not yet published" },
   ]));
   el.insertAdjacentHTML("beforeend", `<div class="adv-callout"><b>Neutrality rule:</b> campaign measures are national political positions. FranceCiv map layers are independent measured context — never a prediction of local impact, support or vote intention.</div>`);
 
@@ -80,6 +80,7 @@ export async function mount(ctx) {
     onChange: (v) => { status = v; draw(); },
   });
   const search = document.createElement("input");
+  search.type = "search";
   search.className = "elx-search";
   search.placeholder = "Search measures…";
   search.setAttribute("aria-label", "Search measures");
@@ -150,7 +151,7 @@ export async function mount(ctx) {
     return `<div class="elx-territory"><p class="adv-note"><b>Independent local context.</b> ${where ? `Values shown for <b>${esc(where)}</b>.` : "Click a hex or city on the map to localise the values."} They do not estimate any proposal's effect.</p>
       <div class="elx-lensgrid">${available.map((r) => {
         const pct = lensPercentile(r.lens, r.value);
-        return `<button type="button" class="elx-lens" data-lens="${esc(r.id)}" title="Activate ${esc(r.lens.name)}">
+        return `<button type="button" class="elx-lens" data-lens="${esc(r.id)}" aria-pressed="${app.state.lens?.id === r.id}" title="Activate ${esc(r.lens.name)}">
         <span>${esc(r.lens.name)}</span><b>${r.value == null ? "no local data" : esc(fmtValue(r.lens.format, r.value, r.lens.unit))}</b>
         ${pct == null || r.value == null ? "" : `<em>higher than ${(pct * 100).toFixed(0)}% of measured hexes</em>`}</button>`;
       }).join("")}</div>
@@ -171,14 +172,14 @@ export async function mount(ctx) {
       if (!compareIds.includes(c.id)) compareIds.push(c.id);
     }
     const compared = compareIds.map((id) => byCandidate.get(id)).filter(Boolean);
-    const matrix = compared.length ? `<div class="elx-matrixwrap"><table class="elx-matrix"><thead><tr><th>Question</th>${compared.map((c) => `<th><i style="background:${colorFor(c.id)}"></i>${esc(fullName(c))}</th>`).join("")}</tr></thead><tbody>
-      ${questions.slice(0, 12).map((q) => `<tr><th>${esc(q.statement)}</th>${compared.map((c) => {
+    const matrix = compared.length ? `<div class="elx-matrixwrap"><table class="elx-matrix"><thead><tr><th scope="col">Question</th>${compared.map((c) => `<th scope="col"><i style="background:${colorFor(c.id)}"></i>${esc(fullName(c))}</th>`).join("")}</tr></thead><tbody>
+      ${questions.slice(0, 12).map((q) => `<tr><th scope="row">${esc(q.statement)}</th>${compared.map((c) => {
         const st = q.stances?.[c.id];
         const label = st ? STANCE[String(st.value)] || st.value : "—";
         return `<td class="v${st?.value ?? "x"}" title="${esc(st?.note || "No documented position")}"><b>${esc(st ? STANCE_SHORT[String(st.value)] || "0" : "—")}</b><span>${esc(label)}</span></td>`;
       }).join("")}</tr>`).join("")}</tbody></table></div>
       <p class="adv-note">Select up to four candidates for the comparison matrix. French source wording remains canonical; candidate order is alphabetical.</p>` : "";
-    return `<div class="elx-compare">${shownCandidates.map((c) => `<button type="button" data-compare="${esc(c.id)}" aria-pressed="${compareIds.includes(c.id)}" style="--ec:${colorFor(c.id)}"><i></i>${esc(fullName(c))}</button>`).join("")}</div>
+    return `<div class="elx-compare">${shownCandidates.map((c) => `<button type="button" data-compare="${esc(c.id)}" title="Select up to four candidates for comparison" aria-pressed="${compareIds.includes(c.id)}" style="--ec:${colorFor(c.id)}"><i></i>${esc(fullName(c))}</button>`).join("")}</div>
       ${matrix}
       ${questions.slice(0, 12).map((q) => `<section class="elx-question"><h4>${esc(q.statement)}</h4>
       ${q.context ? `<p class="elx-qcontext">${esc(q.context)}</p>` : ""}
@@ -254,9 +255,8 @@ export async function mount(ctx) {
       <div class="adv-callout">Parrainages are procedural support by eligible elected officials — never voter support, polling or a forecast. The 2022 open-data file is used only as a parser/schema reference and is not presented as 2027 data.</div></div>`;
     }
     const rows = [...(sp.current || [])].sort((a, b) => a.candidate.localeCompare(b.candidate));
-    const max = Math.max(...rows.map((r) => r.sponsorships), 1);
-    return `<div class="elx-territory"><p class="adv-note">Validated sponsorships reported by the Constitutional Council. Counts are procedural support by elected officials, not voter support.</p>
-      <div class="elx-pollbars">${rows.map((r) => `<div class="elx-pollrow"><span>${esc(r.candidate)}</span><div><i style="width:${(r.sponsorships / max) * 100}%"></i></div><b>${r.sponsorships}</b></div>`).join("")}</div></div>`;
+    return `<div class="elx-territory"><p class="adv-note">Validated sponsorships reported by the Constitutional Council. Bars show progress toward the legal 500-signature threshold; counts are procedural support by elected officials, not voter support.</p>
+      <div class="elx-pollbars">${rows.map((r) => `<div class="elx-pollrow elx-sponsorow"><span>${esc(r.candidate)}</span><div><i style="width:${Math.min(100, (r.sponsorships / 500) * 100)}%"></i></div><b>${r.sponsorships}/500</b><small>${r.departments} departments/collectivities · latest ${esc(r.latestPublication || "–")}</small></div>`).join("")}</div></div>`;
   }
 
   function drawAgenda() {

@@ -19,6 +19,13 @@ CANDIDATE_LABELS = {
 }
 
 
+def slug_name(name):
+    import re
+    import unicodedata
+    ascii_name = "".join(ch for ch in unicodedata.normalize("NFKD", str(name).lower()) if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", "_", ascii_name).strip("_") or "candidate"
+
+
 def pct(vals, q):
     xs = sorted(v for v in vals if v is not None)
     return xs[min(len(xs) - 1, max(0, round((q / 100) * (len(xs) - 1))))] if xs else 0
@@ -106,7 +113,7 @@ def build():
     for name, _ in national.most_common():
         label = CANDIDATE_LABELS.get(name, name.title())
         vals = ratio(year, lambda a, n=name: a["candidates"].get(n, 0) / a["valid"])
-        lenses.append(numeric_lens(f"first_round_{year}_{name.lower().replace(' ', '_').replace('é','e').replace('è','e')}", f"{label} first round {year}", "🗳️", "share of valid votes", "pct", vals,
+        lenses.append(numeric_lens(f"first_round_{year}_{slug_name(name)}", f"{label} first round {year}", "🗳️", "share of valid votes", "pct", vals,
                                    f"{label}'s share of valid first-round votes in the {year} presidential election. {method}"))
     write_web("election_geography.json", {
         "version": 1,
@@ -120,8 +127,11 @@ def build():
 def check(web_dir):
     import json
     doc = json.loads((web_dir / "election_geography.json").read_text())
-    leaders = [l for l in doc["lenses"] if l["id"] == "first_round_leader_2022"][0]
-    shares = [l for l in doc["lenses"] if l["id"].startswith("first_round_2022_") and l["id"] != "first_round_leader_2022"]
-    assert len(shares) == 12 and len(leaders["categories"]) == 12
+    leader_ids = [l["id"] for l in doc["lenses"] if l["id"].startswith("first_round_leader_")]
+    assert leader_ids
+    latest = sorted(x.rsplit("_", 1)[-1] for x in leader_ids)[-1]
+    leaders = [l for l in doc["lenses"] if l["id"] == f"first_round_leader_{latest}"][0]
+    shares = [l for l in doc["lenses"] if l["id"].startswith(f"first_round_{latest}_") and l["id"] != f"first_round_leader_{latest}"]
+    assert len(shares) == len(leaders["categories"])
     assert sum(v is not None for v in leaders["values"]) > 3000
     return [("PASS", f"election_geography.json: {len(doc['lenses'])} historical first-round lenses")]

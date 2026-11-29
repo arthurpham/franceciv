@@ -42,10 +42,19 @@ export function tr(text) {
   return normalizedPhrases?.[normalizeText(text)] || text;
 }
 
+function translateString(text) {
+  const old = String(text || "");
+  const lead = old.match(/^\s*/)?.[0] || "";
+  const trail = old.match(/\s*$/)?.[0] || "";
+  const core = old.slice(lead.length, old.length - trail.length);
+  const next = tr(core);
+  return next === core ? old : `${lead}${next}${trail}`;
+}
+
 function translateText(node) {
   const old = node.nodeValue;
   if (!old || !old.trim()) return;
-  const next = tr(old);
+  const next = translateString(old);
   if (next !== old) {
     translating = true;
     node.nodeValue = next;
@@ -69,7 +78,7 @@ function translateTree(root) {
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const n of nodes) {
-    const old = n.nodeValue, next = tr(old);
+    const old = n.nodeValue, next = translateString(old);
     if (next !== old) n.nodeValue = next;
   }
   const elements = root.nodeType === Node.ELEMENT_NODE ? [root, ...root.querySelectorAll("[placeholder],[title],[aria-label]")] : [...root.querySelectorAll("[placeholder],[title],[aria-label]")];
