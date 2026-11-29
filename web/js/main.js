@@ -59,17 +59,18 @@ let communeCardOpen = false;
 async function main() {
   installLanguageSwitch();
   const i18nReady = initI18n();
-  const [world, cities, nation, lenses, sources, resources, statesData, climate, hydrography, connectivity, qualityLife, agriculture, tourism, electricity, publicServices, nature, flood, risk, heritage, energySystem, cycling, economy, transit, society, neighborhoods, mobility, timeData, waterCircular, riskDepth, environmentDepth, brownfields, terroir, commuting, privateEmployment, censusDetail, newCaledonia, polynesia, wallisFutuna, mayotte, northernCom, electionGeography, roadSafety, educationDepth, hazardDepth, lyceeOutcomes, lyceeProOutcomes, trust] = await Promise.all([
+  const [world, cities, nation, lenses, sources, resources, statesData, hydrography, lensIndex, trust] = await Promise.all([
     loadJSON("world"), loadJSON("cities"), loadJSON("nation"),
-    loadJSON("lenses", true), loadJSON("sources", true), loadJSON("resources", true), loadJSON("states", true), loadJSON("climate", true), loadJSON("hydrography", true), loadJSON("connectivity", true), loadJSON("quality_life", true), loadJSON("agriculture", true), loadJSON("tourism", true), loadJSON("electricity", true), loadJSON("public_services", true), loadJSON("nature", true), loadJSON("flood", true), loadJSON("risk", true), loadJSON("heritage", true), loadJSON("energy_system", true), loadJSON("cycling", true), loadJSON("economy", true), loadJSON("transit", true), loadJSON("society", true), loadJSON("neighborhoods", true), loadJSON("mobility", true), loadJSON("time", true), loadJSON("water_circular", true), loadJSON("risk_depth", true), loadJSON("environment_depth", true), loadJSON("brownfields", true), loadJSON("terroir", true), loadJSON("commuting", true), loadJSON("private_employment", true), loadJSON("census_detail", true), loadJSON("new_caledonia", true), loadJSON("polynesia", true), loadJSON("wallis_futuna", true), loadJSON("mayotte", true), loadJSON("northern_com", true), loadJSON("election_geography", true), loadJSON("road_safety", true), loadJSON("education_depth", true), loadJSON("hazard_depth", true), loadJSON("lycee_outcomes", true), loadJSON("lycee_pro_outcomes", true), loadJSON("trust", true),
+    loadJSON("lenses", true), loadJSON("sources", true), loadJSON("resources", true), loadJSON("states", true), loadJSON("hydrography", true), loadJSON("lens_index", true), loadJSON("trust", true),
   ]);
   if (hydrography?.rivers?.length) world.rivers = [...(world.rivers || []), ...hydrography.rivers];
   const lensFile = lenses && Array.isArray(lenses.lenses) ? lenses : { vintage: "", groups: [], lenses: [] };
-  for (const extra of [climate, connectivity, qualityLife, agriculture, tourism, electricity, publicServices, nature, flood, risk, heritage, energySystem, cycling, economy, transit, society, neighborhoods, mobility, timeData, waterCircular, riskDepth, environmentDepth, brownfields, terroir, commuting, privateEmployment, censusDetail, newCaledonia, polynesia, wallisFutuna, mayotte, northernCom, electionGeography, roadSafety, educationDepth, hazardDepth, lyceeOutcomes, lyceeProOutcomes]) {
-    if (!extra?.lenses?.length) continue;
-    if (extra.group && !lensFile.groups.some((g) => g.id === extra.group.id)) lensFile.groups.push(extra.group);
+  // Lens metadata beyond the core file arrives in one compact index; value arrays stay in their source files and
+  // hydrate on demand or in the post-startup background pass below.
+  for (const group of lensIndex?.groups || []) if (!lensFile.groups.some((g) => g.id === group.id)) lensFile.groups.push(group);
+  {
     const known = new Set(lensFile.lenses.map((l) => l.id));
-    lensFile.lenses.push(...extra.lenses.filter((l) => !known.has(l.id)));
+    lensFile.lenses.push(...(lensIndex?.lenses || []).filter((l) => !known.has(l.id)));
   }
   const denseSeriesValues = (vals) => {
     if (Array.isArray(vals)) return vals;
@@ -83,10 +84,10 @@ async function main() {
     for (let i = 0; i < world.owner.length; i++) if (world.owner[i] >= 0) dense[i] = vals[k++] ?? null;
     return dense;
   };
-  for (const lens of lensFile.lenses) {
+  function decodeLensValues(lens) {
     if (lens.encoding === "sparse-index-v1") lens.values = denseSeriesValues(lens.values);
     if (lens.encoding === "land-index-v1") lens.values = denseLandValues(lens.values);
-    if (!lens.time?.series) continue;
+    if (!lens.time?.series) return;
     if (lens.time.encoding === "sparse-index-v1") {
       for (const [year, vals] of Object.entries(lens.time.series)) lens.time.series[year] = denseSeriesValues(vals);
     } else if (lens.time.encoding === "land-index-v1") {
@@ -95,6 +96,7 @@ async function main() {
     lens.activeYear = lens.time.default || lens.time.years?.at(-1);
     lens.values = lens.time.series[String(lens.activeYear)] || lens.values;
   }
+  for (const lens of lensFile.lenses) if (lens.values || lens.time?.series) decodeLensValues(lens);
   await i18nReady;
   // Lens ids and units stay canonical for state, URLs and formatting; display text is localized once here,
   // so canvas labels, legends, tooltips, cards and search all use the same language without scraping generated DOM.
@@ -119,6 +121,50 @@ async function main() {
   };
   const states = Array.isArray(statesData) ? statesData : null;
   const lensById = new Map(lensFile.lenses.map((l) => [l.id, l]));
+  const lensDataLoads = new Map();
+  function hydrateLensDocument(doc, file) {
+    if (!doc?.lenses?.length) return;
+    if (doc.group && !lensFile.groups.some((g) => g.id === doc.group.id)) lensFile.groups.push(doc.group);
+    for (const full of doc.lenses) {
+      if (!full?.id) continue;
+      let target = lensById.get(full.id);
+      if (!target) {
+        target = {};
+        lensFile.lenses.push(target);
+        lensById.set(full.id, target);
+      }
+      const dataFile = target.data_file || full.data_file || file;
+      for (const key of Object.keys(target)) if (!(key in full)) delete target[key];
+      Object.assign(target, full, { data_file: dataFile });
+      decodeLensValues(target);
+      if (target.name) target.name = tr(target.name);
+      if (target.description) target.description = tr(target.description);
+    }
+  }
+  function loadLensFile(file) {
+    if (!DATA_NAME.test(String(file))) return Promise.resolve(null);
+    if (!lensDataLoads.has(file)) {
+      lensDataLoads.set(file, loadJSON(file, true).then((doc) => {
+        hydrateLensDocument(doc, file);
+        return doc;
+      }));
+    }
+    return lensDataLoads.get(file);
+  }
+  function ensureLens(lens) {
+    if (!lens?.id || Array.isArray(lens.values)) return Promise.resolve(lens);
+    if (!lens.data_file) return Promise.resolve(lens);
+    return loadLensFile(lens.data_file).then(() => lens);
+  }
+  function preloadLensFiles() {
+    const files = [...new Set(lensFile.lenses.map((l) => l.data_file).filter((f) => f && f !== "lenses"))];
+    let chain = Promise.resolve();
+    for (let i = 0; i < files.length; i += 4) {
+      const batch = files.slice(i, i + 4);
+      chain = chain.then(() => Promise.all(batch.map(loadLensFile)));
+    }
+    return chain.then(() => events.emit("lensdata"));
+  }
   const cityById = new Map(cities.map((c) => [c.id, c]));
   const overlays = []; // app.registerOverlay(), sorted by z
   const staticLayers = []; // app.registerStaticLayer(), sorted by z (stable): drawn inside the cached static map
@@ -565,6 +611,10 @@ async function main() {
   };
 
   function setLens(lens) {
+    if (lens && !Array.isArray(lens.values) && lens.data_file) {
+      ensureLens(lens).then(() => setLens(lens));
+      return;
+    }
     const changed = lens !== state.lens;
     state.lens = lens;
     state.band = null;
@@ -613,6 +663,7 @@ async function main() {
     onPick: (lens) => { setLens(lens); dock.remember(lens.id); },
   });
   events.on("lens", () => inspector.refresh(panelEl));
+  events.on("lensdata", () => inspector.refresh(panelEl));
 
   // --- selection -------------------------------------------------------------------------------------------------
   const announceEl = document.getElementById("announce");
@@ -1324,6 +1375,8 @@ async function main() {
     // data. Optional files arrive via loadData(name) (and the "data" event); see docs/DATA_CONTRACTS.md.
     data: { world, cities, states, nation, lenses: lensFile, resources, sources: sources || [], counties: null },
     loadData,
+    loadLensFile,
+    ensureLens,
     loadCounties: () => loadData("counties"),
     w, cam, state, cityById, lensById,
     // drawing
@@ -1418,7 +1471,7 @@ async function main() {
   // Small optional map-layer files load once the first frame is on screen (extensions can await app.loadData).
   // (A timer backs up the frame callback, which never fires while the page is in a background tab.)
   let eagerKicked = false;
-  const kickEager = () => { if (!eagerKicked) { eagerKicked = true; EAGER_DATA.forEach((n) => loadData(n)); } };
+  const kickEager = () => { if (!eagerKicked) { eagerKicked = true; EAGER_DATA.forEach((n) => loadData(n)); preloadLensFiles(); } };
   requestAnimationFrame(() => setTimeout(kickEager, 0));
   setTimeout(kickEager, 400);
   // Extensions load after the first frame is on its way; a missing extension folder is fine.

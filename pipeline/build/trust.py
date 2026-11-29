@@ -108,6 +108,8 @@ def _layer_rows(world):
     rows, duplicates = [], []
     seen = {}
     for path in sorted(WEB_DATA.glob("*.json")):
+        if path.name == "lens_index.json":
+            continue
         doc = _json(path)
         if not isinstance(doc, dict) or not isinstance(doc.get("lenses"), list):
             continue
