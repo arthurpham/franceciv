@@ -871,6 +871,15 @@ def test_education_depth_contract():
     assert len(vals) > 2500 and 70 < sum(vals) / len(vals) < 130
 
 
+def test_hazard_depth_contract():
+    data = web("hazard_depth.json")
+    assert data["sources"] == ["fr_hazards"] and len(data["lenses"]) == 4
+    assert data["matched_communes"] > 20000
+    ids = {l["id"] for l in data["lenses"]}
+    assert ids == {"catnat_recognitions", "catnat_flood", "catnat_drought", "catnat_ground"}
+    assert sum(v is not None for v in data["lenses"][0]["values"]) > 3000
+
+
 def test_election_geography_contract():
     data = web("election_geography.json")
     lenses = {l["id"]: l for l in data["lenses"]}
