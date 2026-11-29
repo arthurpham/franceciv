@@ -50,6 +50,7 @@ MANUAL_OVERRIDES = {
     "Choose one candidate above to place national measures beside these local measurements. Candidate order remains alphabetical; coverage is documentation coverage only.": "Choisissez un candidat ci-dessus pour placer ses mesures nationales à côté de ces mesures territoriales. L'ordre reste alphabétique ; la couverture est seulement documentaire.",
     "Suggested lenses are manually curated. Candidate proposals remain national positions; no local support or impact is inferred.": "Les couches suggérées sont choisies manuellement. Les propositions restent des positions nationales ; aucun soutien ni impact local n'est déduit.",
     "Select up to four candidates for the comparison matrix. French source wording remains canonical; candidate order is alphabetical.": "Sélectionnez jusqu'à quatre candidats pour la matrice de comparaison. Le texte source français fait foi ; l'ordre des candidats est alphabétique.",
+    "Select up to four candidates for comparison": "Sélectionnez jusqu'à quatre candidats pour la comparaison",
     "Poll display frozen.": "Affichage des sondages figé.",
     "A poll is an intention at one date, not a forecast.": "Un sondage est une intention à une date, pas une prévision.",
     "Latest matching survey:": "Dernière enquête correspondante :",

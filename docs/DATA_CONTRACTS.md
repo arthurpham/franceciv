@@ -40,9 +40,9 @@ Money is euros. Use `eur` for new fields. `usd` may remain only as a backwards-c
 
 ### world.json
 
-`{"version":2,"grid":{cols,rows,radius},"states":[...],"counties":[...],"owner":[],"county":[],"france_share":[],"water":[],"cover":[],"pct":{...},"rivers":[]}`.
+`{"version":2,"grid":{cols,rows,radius},"projection":{min_x,max_y,margin},"states":[...],"counties":[...],"owner":[],"county":[],"france_share":[],"water":[],"cover":[],"pct":{...},"rivers":[]}`.
 
-* `owner`, `county`, `france_share`, `water` and `cover` are per-cell arrays. `france_share` is the approximate 0..1 share of the hex inside French departmental territory (seven-sample estimate); it is used for population-density integration and partial-hex estimates, not as a land-cover class.
+* `projection` is the Albers map-space transform metadata needed to reconstruct the lightweight `_world` interim for geographically additive refresh jobs. `owner`, `county`, `france_share`, `water` and `cover` are per-cell arrays. `france_share` is the approximate 0..1 share of the hex inside French departmental territory (seven-sample estimate); it is used for population-density integration and partial-hex estimates, not as a land-cover class.
 * `states` rows have `fips` (INSEE region code), `abbr`, `name`, `color`, `label` anchor and yield metadata added by builders.
 * `counties` rows have `geoid`, `name`, `state_fips` and area/population metadata. These are departments.
 * `pct` values are whole-percent shares (0–100) of each hex's classified land samples, excluding water/no-data samples. They are grouped from CORINE Land Cover for the renderer. Renderer keys such as `cropland` are visual categories, not claims that the source is US NLCD.

@@ -1,6 +1,7 @@
 """Smoke tests for the France MVP data spine."""
 
 import json
+import os
 from pathlib import Path
 
 from pipeline.core.geo import Albers, MapProjection
@@ -64,6 +65,8 @@ def test_projection_round_trip():
 def test_committed_world_contract():
     w = web("world.json")
     n = w["grid"]["cols"] * w["grid"]["rows"]
+    assert set(w["projection"]) == {"min_x", "max_y", "margin"}
+    assert all(isinstance(w["projection"][k], (int, float)) for k in w["projection"])
     assert len(w["owner"]) == len(w["county"]) == len(w["water"]) == len(w["france_share"]) == n
     assert all(0 <= x <= 1 for x in w["france_share"])
     assert any(0 < x < 1 for x in w["france_share"])
@@ -903,3 +906,17 @@ def test_election_activation_fixtures(tmp_path):
     from pipeline.build.election_geography import check
     assert check(tmp_path)[0][0] == "PASS"
     assert latest == "2027"
+
+
+def test_election_refresh_operations_contract():
+    workflow = Path(".github/workflows/election-refresh.yml").read_text()
+    script = Path("scripts/refresh_election.sh").read_text()
+    assert "actions/cache@v4" in workflow and "actions/cache/restore" not in workflow
+    assert "data/raw/fr_presidential_2027" in workflow
+    assert "python -m pipeline all" not in workflow
+    assert "ref: main" in workflow
+    assert "No substantive election data changes" in workflow
+    assert "pipeline fetch fr_presidential_2027 --force" in script
+    assert "CATALOG_SOURCE_IDS=fr_boundaries,fr_elections,fr_presidential_2027" in script
+    assert "scripts/bootstrap_world_interim.py" in script
+    assert os.access("scripts/refresh_election.sh", os.X_OK)

@@ -21,6 +21,9 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Data PRs must be generated from the published mainline even when the workflow is manually dispatched from another ref.
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -37,51 +40,48 @@ jobs:
           else
             echo run=false >> "$GITHUB_OUTPUT"
           fi
-      - name: Restore pipeline data cache
+      - name: Compute cache month
+        id: date
         if: steps.due.outputs.run == 'true'
-        uses: actions/cache/restore@v4
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - name: Cache stable election inputs
+        if: steps.due.outputs.run == 'true'
+        uses: actions/cache@v4
         with:
           path: |
-            data/raw
-            data/interim
-          key: franceciv-pipeline-election-restore
-          restore-keys: franceciv-pipeline-
+            data/raw/fr_boundaries
+            data/raw/fr_elections
+            data/raw/fr_presidential_2027
+          key: franceciv-election-inputs-${{ steps.date.outputs.month }}
+          restore-keys: franceciv-election-inputs-
       - name: Refresh Election 2027 data
         if: steps.due.outputs.run == 'true'
         env:
           PYTHONPATH: .
-        run: |
-          if [ ! -f data/interim/_world.json ]; then
-            uv run python -m pipeline all
-          else
-            uv run python -m pipeline fetch fr_presidential_2027 fr_elections
-            uv run python -m pipeline process fr_presidential_2027 fr_elections
-            uv run python -m pipeline build election_2027 election_geography catalog trust --force
-            uv run python scripts/update_i18n.py
-            uv run pytest -q
-            uv run python -m pipeline check
-          fi
+        run: scripts/refresh_election.sh
       - name: Create or update refresh PR
         if: steps.due.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: bot/election-2027-data-refresh
         run: |
-          if [ -z "$(git status --porcelain web/data/election_2027.json web/data/election_geography.json web/data/sources.json web/data/trust.json web/data/i18n_fr.json)" ]; then
-            echo "No election data changes after refresh."
+          # sources.json and trust.json always contain retrieval/generation timestamps. Gate on the
+          # substantive election outputs first so an unchanged upstream does not create a noise-only PR.
+          if [ -z "$(git status --porcelain web/data/election_2027.json web/data/election_geography.json web/data/i18n_fr.json)" ]; then
+            echo "No substantive election data changes after refresh."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin "$BRANCH" || true
           git checkout -B "$BRANCH"
           git add web/data/election_2027.json web/data/election_geography.json web/data/sources.json web/data/trust.json web/data/i18n_fr.json
           git commit -m "Refresh Election 2027 data"
-          git push --force-with-lease origin "$BRANCH"
+          # This branch is owned by the automation and is regenerated from main on every run.
+          git push --force origin "$BRANCH"
           existing=$(gh pr list --state open --head "$BRANCH" --json number --jq '.[0].number // empty')
-          summary="Automated Election 2027 refresh. Before March 2027 it runs weekly; from March 2027 it runs daily. Validation: pytest and pipeline check completed in the workflow."
+          summary="Automated Election 2027 refresh. Before March 2027 it runs weekly; from March 2027 it runs daily. Validation: pytest and pipeline check completed in [the workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
           if [ -n "$existing" ]; then
-            gh pr comment "$existing" --body "$summary"
+            gh pr edit "$existing" --body "$summary"
           else
             gh pr create --title "Election 2027 data refresh" --body "$summary" --base main --head "$BRANCH"
           fi

@@ -19,6 +19,10 @@ PRODUCES = ["_world", "world.json"]
 
 HEX_RADIUS_KM = 8.0
 MARGIN_KM = 100.0
+COUNTY_SAMPLE_OFFSETS = [(0.0, 0.0)] + [
+    (0.6 * HEX_RADIUS_KM * math.cos(math.radians(60 * k - 30)), 0.6 * HEX_RADIUS_KM * math.sin(math.radians(60 * k - 30)))
+    for k in range(6)
+]
 
 # Cell owner codes (besides state index >= 0)
 WATER, FOREIGN = -1, -2
@@ -312,10 +316,7 @@ def build() -> None:
     # The centre plus six points 60% of the way to each corner. Each point is lake, a state, foreign
     # land or other water; the majority decides (the centre breaks ties). All seven also give an
     # area-weighted county mix for lenses.
-    offsets = [(0.0, 0.0)] + [
-        (0.6 * HEX_RADIUS_KM * math.cos(math.radians(60 * k - 30)), 0.6 * HEX_RADIUS_KM * math.sin(math.radians(60 * k - 30)))
-        for k in range(6)
-    ]
+    offsets = COUNTY_SAMPLE_OFFSETS
     owner = [WATER] * grid.size
     water = [OCEAN] * grid.size
     for i in range(grid.size):
@@ -597,6 +598,7 @@ def build() -> None:
         {
             "version": 2,
             "grid": grid.to_dict(),
+            "projection": proj.to_dict(),
             "width": round(width, 1),
             "height": round(height, 1),
             "margin": MARGIN_KM,
