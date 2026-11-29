@@ -132,12 +132,15 @@ def dim_key(row):
 
 COM_KEYS = {
     "activity": {"EMPSTA_ENQ=1|AGE=Y15T64", "EMPSTA_ENQ=2|AGE=Y15T64"},
-    "education": {"AGE=Y_GE15", "AGE=Y_GE15|EDUC=500T702_RP"},
-    "population_age": {"_T", "AGE=Y_GE65"},
+    "education": {"AGE=Y_GE15", "AGE=Y_GE15|EDUC=001T100_RP", "AGE=Y_GE15|EDUC=500T702_RP"},
+    "population_age": {"_T", "AGE=Y_GE65", "AGE=Y_LT20", "AGE=Y_GE80"},
     "commuting": {
         "AGE=Y_GE15|EMPSTA_ENQ=1",
+        "TRANS=2|AGE=Y_GE15|EMPSTA_ENQ=1",
+        "TRANS=3|AGE=Y_GE15|EMPSTA_ENQ=1",
         "TRANS=5|AGE=Y_GE15|EMPSTA_ENQ=1",
         "TRANS=6|AGE=Y_GE15|EMPSTA_ENQ=1",
+        "AGE=Y_GE15|EMPSTA_ENQ=1|WORK_AREA=10",
     },
     "immigration": {"_T", "IMMI=1"},
 }

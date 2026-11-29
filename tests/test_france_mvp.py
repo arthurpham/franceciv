@@ -275,10 +275,12 @@ def test_new_caledonia_contract():
 
 def test_census_detail_contract():
     data = web("census_detail.json")
-    assert data["sources"] == ["fr_insee_stats"] and len(data["lenses"]) == 6
+    assert data["sources"] == ["fr_insee_stats"] and len(data["lenses"]) == 12
     assert {l["id"] for l in data["lenses"]} == {
         "commune_unemployment", "commune_higher_education", "commune_seniors",
         "commune_public_transit", "commune_car_commuting", "commune_immigration",
+        "commune_under20", "commune_over80", "commune_low_education",
+        "commune_walk_commuting", "commune_bike_commuting", "commune_local_work",
     }
     for lens in data["lenses"]:
         vals = [v for v in lens["values"] if v is not None]

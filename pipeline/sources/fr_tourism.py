@@ -26,7 +26,7 @@ class FrenchTourism(Source):
         self.download(URL, "tour_freq_csv_fr.zip", force=force, expect_binary=True)
 
     def process(self):
-        nights = defaultdict(float)
+        stats = defaultdict(lambda: {"nights": 0.0, "foreign_nights": 0.0, "arrivals": 0.0, "occupancy": []})
         months = defaultdict(set)
         with zipfile.ZipFile(self.raw_dir / "tour_freq_csv_fr.zip") as z:
             with z.open("DS_TOUR_FREQ_data.csv") as f:
@@ -34,7 +34,7 @@ class FrenchTourism(Source):
                 for r in rows:
                     if not r["TIME_PERIOD"].startswith(YEAR + "-") or r["FREQ"] != "M" or r["GEO_OBJECT"] != "DEP":
                         continue
-                    if r["TOUR_MEASURE"] != "NIGHT_SPENT" or r["ACTIVITY"] != "I551":
+                    if r["ACTIVITY"] != "I551" or r["TOUR_MEASURE"] not in {"NIGHT_SPENT", "ARR", "PLACE_OCCUPANCY_RATE"}:
                         continue
                     if not (r["TOUR_RESID"] == "_T" and r["HOTEL_STA"] == "_T" and r["UNIT_LOC_RANKING"] == "_T"):
                         continue
@@ -42,14 +42,25 @@ class FrenchTourism(Source):
                         continue
                     if not r["OBS_VALUE"]:
                         continue
-                    # UNIT_MULT=3: observations are thousands of nights.
-                    nights[r["GEO"]] += float(r["OBS_VALUE"]) * (10 ** int(r.get("UNIT_MULT") or 0))
+                    value = float(r["OBS_VALUE"]) * (10 ** int(r.get("UNIT_MULT") or 0))
+                    rec = stats[r["GEO"]]
+                    if r["TOUR_MEASURE"] == "NIGHT_SPENT":
+                        rec["nights"] += value if r["TOUR_RESID"] == "_T" else 0
+                        rec["foreign_nights"] += value if r["TOUR_RESID"] == "1_X_250" else 0
+                    elif r["TOUR_MEASURE"] == "ARR" and r["TOUR_RESID"] == "_T":
+                        rec["arrivals"] += value
+                    elif r["TOUR_MEASURE"] == "PLACE_OCCUPANCY_RATE":
+                        rec["occupancy"].append(value / 100)
                     months[r["GEO"]].add(r["TIME_PERIOD"])
         return {
             "vintage": f"INSEE tourist accommodation occupancy, {YEAR}",
             "_files": ["tour_freq_csv_fr.zip"],
             "departments": [
-                {"code": dep, "hotel_nights": round(v), "months": len(months[dep])}
-                for dep, v in sorted(nights.items())
+                {
+                    "code": dep, "hotel_nights": round(v["nights"]), "foreign_hotel_nights": round(v["foreign_nights"]),
+                    "hotel_arrivals": round(v["arrivals"]), "hotel_occupancy": round(sum(v["occupancy"]) / len(v["occupancy"]), 4) if v["occupancy"] else None,
+                    "months": len(months[dep]),
+                }
+                for dep, v in sorted(stats.items())
             ],
         }
