@@ -56,15 +56,21 @@ def build():
         if row:
             matched["education"] += 1
             add_ratio(acc, weights, row, ["AGE=Y_GE15|EDUC=500T702_RP"], ["AGE=Y_GE15"], "higher", "adults")
+            add_ratio(acc, weights, row, ["AGE=Y_GE15|EDUC=001T100_RP"], ["AGE=Y_GE15"], "low_education", "low_adults")
         row = datasets.get("population_age", {}).get("COM", {}).get(c["code"])
         if row:
             matched["population_age"] += 1
             add_ratio(acc, weights, row, ["AGE=Y_GE65"], ["_T"], "seniors", "residents")
+            add_ratio(acc, weights, row, ["AGE=Y_LT20"], ["_T"], "under20", "under20_residents")
+            add_ratio(acc, weights, row, ["AGE=Y_GE80"], ["_T"], "over80", "over80_residents")
         row = datasets.get("commuting", {}).get("COM", {}).get(c["code"])
         if row:
             matched["commuting"] += 1
             add_ratio(acc, weights, row, ["TRANS=6|AGE=Y_GE15|EMPSTA_ENQ=1"], ["AGE=Y_GE15|EMPSTA_ENQ=1"], "transit", "transit_workers")
             add_ratio(acc, weights, row, ["TRANS=5|AGE=Y_GE15|EMPSTA_ENQ=1"], ["AGE=Y_GE15|EMPSTA_ENQ=1"], "car", "car_workers")
+            add_ratio(acc, weights, row, ["TRANS=2|AGE=Y_GE15|EMPSTA_ENQ=1"], ["AGE=Y_GE15|EMPSTA_ENQ=1"], "walk", "walk_workers")
+            add_ratio(acc, weights, row, ["TRANS=3|AGE=Y_GE15|EMPSTA_ENQ=1"], ["AGE=Y_GE15|EMPSTA_ENQ=1"], "bike", "bike_workers")
+            add_ratio(acc, weights, row, ["AGE=Y_GE15|EMPSTA_ENQ=1|WORK_AREA=10"], ["AGE=Y_GE15|EMPSTA_ENQ=1"], "local_work", "local_workers")
         row = datasets.get("immigration", {}).get("COM", {}).get(c["code"])
         if row:
             matched["immigration"] += 1
@@ -83,6 +89,12 @@ def build():
     transit = values("transit", "transit_workers")
     car = values("car", "car_workers")
     immigration = values("immigrants", "population")
+    under20 = values("under20", "under20_residents")
+    over80 = values("over80", "over80_residents")
+    walk = values("walk", "walk_workers")
+    bike = values("bike", "bike_workers")
+    local_work = values("local_work", "local_workers")
+    low_education = values("low_education", "low_adults")
     method = ("Commune-level INSEE census 2023 counts are distributed over current commune polygons on a 1 km lattice and summed within each hex. "
               "Rows are census estimates, including fractional values; missing communes remain null rather than zero. The detailed Melodi commune extract covers metropolitan France and Guadeloupe, Martinique, Guyane and La Réunion, but not the additional overseas collectivities.")
     write_web("census_detail.json", {
@@ -104,6 +116,18 @@ def build():
                  "Employed residents whose main home-to-work mode is a car, van or truck, using commune-level census counts rather than the department-level headline lens. " + method),
             lens("commune_immigration", "people", "Commune immigration", "🌍", "share of residents", immigration,
                  "Immigrants as a share of all residents, using commune-level census counts rather than the department-level headline lens. INSEE defines an immigrant as a person born abroad who was not born a French national. " + method),
+            lens("commune_under20", "people", "Commune residents under 20", "🧒", "share of residents", under20,
+                 "Residents under 20 years old as a share of all residents, using commune-level census counts. " + method),
+            lens("commune_over80", "people", "Commune residents 80+", "🧓", "share of residents", over80,
+                 "Residents aged 80 or older as a share of all residents, using commune-level census counts. " + method),
+            lens("commune_low_education", "people", "Commune low formal education", "📚", "share of out-of-school residents 15+", low_education,
+                 "Residents aged 15 or older whose highest diploma is none or a primary-school certificate, using commune-level census counts. This is an education-attainment fact, not a measure of ability. " + method),
+            lens("commune_walk_commuting", "people", "Commune walking commuting", "🚶", "share of employed residents", walk,
+                 "Employed residents whose main home-to-work mode is walking, using commune-level census counts. " + method),
+            lens("commune_bike_commuting", "people", "Commune bicycle commuting", "🚲", "share of employed residents", bike,
+                 "Employed residents whose main home-to-work mode is a bicycle, using commune-level census counts. " + method),
+            lens("commune_local_work", "people", "Commune local employment", "📍", "share of employed residents", local_work,
+                 "Employed residents working in their commune of residence as a share of employed residents, using commune-level census counts. This is not the same as job availability. " + method),
         ],
     })
 
@@ -111,11 +135,11 @@ def build():
 def check(web_dir):
     import json
     doc = json.loads((web_dir / "census_detail.json").read_text())
-    assert len(doc["lenses"]) == 6
+    assert len(doc["lenses"]) == 12
     for lens_doc in doc["lenses"]:
         vals = [v for v in lens_doc["values"] if v is not None]
         assert len(vals) > 2500 and min(vals) >= 0 and max(vals) <= 1
         assert len(set(vals)) > 200
     seniors = next(l for l in doc["lenses"] if l["id"] == "commune_seniors")["values"]
     assert any((v or 0) > 0.3 for v in seniors)
-    return [("PASS", "census_detail.json: six commune-level census lenses")]
+    return [("PASS", "census_detail.json: twelve commune-level census lenses")]
