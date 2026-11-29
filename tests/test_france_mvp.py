@@ -880,6 +880,10 @@ def test_hazard_depth_contract():
     assert sum(v is not None for v in data["lenses"][0]["values"]) > 3000
 
 
+def test_lycee_outcomes_contract():
+    data=web("lycee_outcomes.json");assert data["sources"]==["fr_lycee_outcomes"] and len(data["lenses"])==4 and data["matched_school_rows"]>1500
+
+
 def test_election_geography_contract():
     data = web("election_geography.json")
     lenses = {l["id"]: l for l in data["lenses"]}
