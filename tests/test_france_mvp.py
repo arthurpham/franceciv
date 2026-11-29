@@ -853,10 +853,10 @@ def test_election_2027_contract():
 
 def test_road_safety_contract():
     data = web("road_safety.json")
-    assert data["sources"] == ["fr_road_accidents"] and len(data["lenses"]) == 4
+    assert data["sources"] == ["fr_road_accidents"] and len(data["lenses"]) == 7
     assert data["accident_rows"] > 50000 and data["unmatched_rows"] < 100
     ids = {l["id"] for l in data["lenses"]}
-    assert ids == {"injury_accidents", "serious_road_casualties", "road_deaths", "road_casualty_severity"}
+    assert ids == {"injury_accidents", "serious_road_casualties", "road_deaths", "road_casualty_severity", "night_accident_share", "urban_accident_share", "intersection_accident_share"}
     deaths = [v for v in next(l for l in data["lenses"] if l["id"] == "road_deaths")["values"] if v is not None]
     assert len(deaths) > 3000 and max(deaths) < 1000
 

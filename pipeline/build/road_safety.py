@@ -37,7 +37,7 @@ def build():
         for cell, weight in weights.get(c["code"], {}).items():
             pop[cell] += (c.get("population") or 0) * weight
 
-    acc, casualties, killed, serious = (defaultdict(float) for _ in range(4))
+    acc, casualties, killed, serious, night, urban, intersection = (defaultdict(float) for _ in range(7))
     unmatched = 0
     for row in accidents["rows"]:
         x, y = proj(*transform_real_point(row["lon"], row["lat"]))
@@ -49,16 +49,22 @@ def build():
         casualties[cell] += row["casualties"]
         killed[cell] += row["killed"]
         serious[cell] += row["serious"]
+        night[cell] += bool(row.get("night"))
+        urban[cell] += bool(row.get("urban"))
+        intersection[cell] += bool(row.get("intersection"))
 
-    acc_rate, serious_rate, killed_rate, severity = [], [], [], []
+    acc_rate, serious_rate, killed_rate, severity, night_share, urban_share, intersection_share = [], [], [], [], [], [], []
     for i in range(grid.size):
         if world["owner"][i] < 0 or pop[i] < 100:
-            acc_rate.append(None); serious_rate.append(None); killed_rate.append(None); severity.append(None)
+            acc_rate.append(None); serious_rate.append(None); killed_rate.append(None); severity.append(None); night_share.append(None); urban_share.append(None); intersection_share.append(None)
         else:
             acc_rate.append(round(acc[i] * 100000 / pop[i], 1))
             serious_rate.append(round(serious[i] * 100000 / pop[i], 1))
             killed_rate.append(round(killed[i] * 100000 / pop[i], 1))
             severity.append(round(serious[i] / casualties[i], 4) if casualties[i] else 0)
+            night_share.append(round(night[i] / acc[i], 4) if acc[i] else None)
+            urban_share.append(round(urban[i] / acc[i], 4) if acc[i] else None)
+            intersection_share.append(round(intersection[i] / acc[i], 4) if acc[i] else None)
     method = ("Police-recorded 2025 BAAC accidents are mapped by their reported coordinates. Resident denominators distribute commune census populations over commune polygons. "
               "Rates are exposure-normalized by residents only, not traffic volume; sparse areas can be unstable and police recording practices differ by territory.")
     write_web("road_safety.json", {
@@ -69,6 +75,9 @@ def build():
             lens("serious_road_casualties", "Serious road casualties", "🏥", "people / 100k residents", serious_rate, "People killed or hospitalised in police-recorded road accidents per 100,000 residents in 2025. " + method),
             lens("road_deaths", "Road deaths", "⚠️", "people / 100k residents", killed_rate, "People killed in police-recorded road accidents per 100,000 residents in 2025. " + method),
             lens("road_casualty_severity", "Road casualty severity", "🩹", "share of casualties", severity, "Killed or hospitalised casualties as a share of all injury-accident casualties in each hex. This severity ratio is unstable where casualty counts are small. " + method),
+            lens("night_accident_share", "Night injury accidents", "🌙", "share of accidents", night_share, "Police-recorded injury accidents occurring at night or twilight as a share of local injury accidents in 2025. Shares are unstable where accident counts are small. " + method),
+            lens("urban_accident_share", "Urban injury accidents", "🏙️", "share of accidents", urban_share, "Police-recorded injury accidents occurring inside an urban area as a share of local injury accidents in 2025, using the BAAC urban/rural location field. Shares are unstable where accident counts are small. " + method),
+            lens("intersection_accident_share", "Intersection injury accidents", "✝️", "share of accidents", intersection_share, "Police-recorded injury accidents occurring at or near an intersection as a share of local injury accidents in 2025. Shares are unstable where accident counts are small. " + method),
         ],
     })
 
@@ -76,7 +85,7 @@ def build():
 def check(web_dir):
     import json
     doc = json.loads((web_dir / "road_safety.json").read_text())
-    assert len(doc["lenses"]) == 4 and doc["accident_rows"] > 40_000
+    assert len(doc["lenses"]) == 7 and doc["accident_rows"] > 40_000
     vals = [v for l in doc["lenses"][:3] for v in l["values"] if v]
     assert len(vals) > 1000
     return [("PASS", f"road_safety.json: {doc['accident_rows']} accidents, {len(doc['lenses'])} lenses")]
