@@ -892,10 +892,14 @@ def test_hazard_depth_contract():
 
 def test_lycee_outcomes_contract():
     data=web("lycee_outcomes.json");assert data["sources"]==["fr_lycee_outcomes"] and len(data["lenses"])==4 and data["matched_school_rows"]>1500
+    rates=[v for lens in data["lenses"] if lens["format"]=="pct" for v in lens["values"] if v is not None]
+    assert rates and max(rates)<=1
 
 
 def test_lycee_pro_outcomes_contract():
     data=web("lycee_pro_outcomes.json");assert data["sources"]==["fr_lycee_pro_outcomes"] and len(data["lenses"])==4 and data["matched_school_rows"]>1000
+    rates=[v for lens in data["lenses"] if lens["format"]=="pct" for v in lens["values"] if v is not None]
+    assert rates and max(rates)<=1
 
 
 def test_election_geography_contract():

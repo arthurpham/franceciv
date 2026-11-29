@@ -30,7 +30,9 @@ const { drawStatic, drawOverlay, OCEAN_BG } = mapRender;
 
 async function loadJSON(name, optional = false) {
   try {
-    const r = await fetch(`data/${name}.json`);
+    // Revalidate rather than reuse heuristic cache entries: generated lens data can change in place
+    // after a deploy, while unchanged files still collapse to cheap 304 responses on static hosts.
+    const r = await fetch(`data/${name}.json`, { cache: "no-cache" });
     if (!r.ok) throw new Error(`data/${name}.json: HTTP ${r.status}`);
     return await r.json();
   } catch (err) {
