@@ -23,7 +23,7 @@ export function formatLensValue(lens, v) {
     case "int": return intish(v) + (lens.unit?.startsWith("people") ? " /km²" : lens.unit ? " " + lens.unit : "");
     case "minutes": return v.toFixed(0) + " min";
     case "years": return v.toFixed(1) + " yrs";
-    case "float": return (v < 10 ? v.toFixed(1) : compact(v)) + (lens.unit ? " " + lens.unit : "");
+    case "float": return (v < 10 ? v.toFixed(1) : compact(v)) + (lens.unit ? " " + (lens.unit === "percentage points" ? "pts" : lens.unit) : "");
   }
   if (lens.unit?.includes("€")) return "€" + compact(v);
   return (v < 10 ? v.toFixed(1) : compact(v)) + (lens.unit?.startsWith("people") ? " /km²" : "");
@@ -283,7 +283,7 @@ export function initLensDock(opts) {
     const c = coverage(lens);
     if (!c) return "";
     const missing = c.total - c.present;
-    return `<span class="lg-coverage" title="${c.present.toLocaleString()} of ${c.total.toLocaleString()} French land cells have a published value">${Math.round(c.share * 100)}% coverage${missing ? ` · ${missing.toLocaleString()} no-data cells` : ""}</span>`;
+    return `<span class="lg-coverage" title="${c.present.toLocaleString()} of ${c.total.toLocaleString()} French land cells have a published value"> · ${Math.round(c.share * 100)}% coverage${missing ? ` · ${missing.toLocaleString()} no-data cells` : ""}</span>`;
   }
 
   // Categorical lenses (format "category"): values are indices into lens.categories, whose colours are the ramp

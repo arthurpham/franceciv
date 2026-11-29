@@ -21,7 +21,7 @@ def build():
  vals={k:[] for k in ['success','success_va','mentions','mentions_va']}
  for i in range(g.size):
   a=acc.get(i)
-  for k in vals:vals[k].append(round(a[k]/a[k+'n'],1 if k.endswith('_va') else 4) if a and a[k+'n'] else None)
+  for k in vals:vals[k].append((round(a[k]/a[k+'n'],1) if k.endswith('_va') else round(a[k]/a[k+'n']/100,4)) if a and a[k+'n'] else None)
  m='Lycée indicators are unweighted school observations allocated over commune polygons. Rates describe the school cohort, not all local residents; value added compares observed outcomes with statistically expected outcomes for similar intakes.'
  write_web('lycee_outcomes.json',{'version':1,'vintage':load_interim_payload('fr_lycee_outcomes')['vintage'],'sources':['fr_lycee_outcomes'],'group':{'id':'people','name':'People'},'school_rows':len(src['rows']),'matched_school_rows':matched,'lenses':[lens('lycee_success','Lycée bac success','🎓','share of candidates',vals['success'],'Mean baccalauréat success rate of general/technological lycées. '+m),lens('lycee_success_value_added','Lycée success value added','📈','percentage points',vals['success_va'],'Observed minus statistically expected baccalauréat success rate. '+m),lens('lycee_mentions','Lycée bac mentions','🏅','share of graduates',vals['mentions'],'Share of baccalauréat graduates receiving a mention, weighted as unweighted school observations. '+m),lens('lycee_mentions_value_added','Lycée mention value added','⭐','percentage points',vals['mentions_va'],'Observed minus statistically expected mention rate. '+m)]})
 def check(web_dir):

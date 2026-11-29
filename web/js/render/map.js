@@ -360,11 +360,15 @@ function drawInsetFrames(ctx, w, s, vp) {
       }
       if (!best || hits < best.hits) best = { ...c, rect, hits };
     }
-    placed.push(best.rect);
-    ctx.textBaseline = best.baseline;
-    ctx.textAlign = best.align;
-    ctx.fillText(inset.name, best.x, best.y);
-    ctx.textAlign = "center";
+    // At very small zooms (especially narrow phones) constant-screen-size labels cannot all fit
+    // around the compressed inset matrix. Omit colliding labels rather than printing an unreadable clump.
+    if (!best.hits) {
+      placed.push(best.rect);
+      ctx.textBaseline = best.baseline;
+      ctx.textAlign = best.align;
+      ctx.fillText(inset.name, best.x, best.y);
+      ctx.textAlign = "center";
+    }
   }
   ctx.restore();
 }
