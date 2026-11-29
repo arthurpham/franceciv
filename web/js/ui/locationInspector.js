@@ -50,7 +50,7 @@ function measurementYear(lens, fallback) {
  */
 export function createLocationInspector(opts) {
   const lensFile = opts.lensFile || { groups: [], lenses: [] };
-  const lenses = (lensFile.lenses || []).filter((l) => l?.id && Array.isArray(l.values));
+  const availableLenses = () => (lensFile.lenses || []).filter((l) => l?.id && Array.isArray(l.values));
   const sourceById = new Map((opts.sources || []).map((s) => [s.id, s]));
   const w = opts.w;
   const statsCache = new Map();
@@ -63,7 +63,7 @@ export function createLocationInspector(opts) {
   const groupById = new Map(explicitGroups.map((g) => [g.id, g]));
   const groups = [...explicitGroups];
   const groupTotals = new Map();
-  for (const lens of lenses) {
+  for (const lens of availableLenses()) {
     const id = lens.group || "__other";
     if (!groupById.has(id)) {
       const g = { id, name: id === "__other" ? "Other" : id };
@@ -134,7 +134,7 @@ export function createLocationInspector(opts) {
   function entriesFor(cell) {
     const q = norm(query);
     const entries = [];
-    for (const lens of lenses) {
+    for (const lens of availableLenses()) {
       const value = lens.values[cell];
       const missing = isMissing(value);
       if (missing && !showMissing) continue;
@@ -210,8 +210,11 @@ export function createLocationInspector(opts) {
 
   function renderResults(root, cell) {
     const entries = entriesFor(cell);
-    const measuredTotal = lenses.filter((l) => !isMissing(l.values[cell])).length;
-    const hiddenMissing = lenses.length - measuredTotal;
+    const lensList = availableLenses();
+    groupTotals.clear();
+    for (const lens of lensList) groupTotals.set(lens.group || "__other", (groupTotals.get(lens.group || "__other") || 0) + 1);
+    const measuredTotal = lensList.filter((l) => !isMissing(l.values[cell])).length;
+    const hiddenMissing = lensList.length - measuredTotal;
     const byGroup = new Map(groups.map((g) => [g.id, []]));
     for (const e of entries) {
       if (!byGroup.has(e.group)) byGroup.set(e.group, []);
@@ -223,7 +226,7 @@ export function createLocationInspector(opts) {
       const rows = byGroup.get(g.id) || [];
       if (!rows.length) return "";
       groupIndex++;
-      const measured = lenses.filter((l) => (l.group || "__other") === g.id && !isMissing(l.values[cell])).length;
+      const measured = lensList.filter((l) => (l.group || "__other") === g.id && !isMissing(l.values[cell])).length;
       const isOpen = groupsTouched ? openGroups.has(g.id) : (query.trim() ? true : (g.id === activeGroup || groupIndex === 0));
       return `<details class="li-group" data-group="${esc(g.id)}"${isOpen ? " open" : ""}>
         <summary><span>${esc(g.name)}</span><span class="li-count" title="Measured layers in this group at the selected hex">${measured}/${groupTotals.get(g.id) || rows.length}</span></summary>
@@ -231,7 +234,7 @@ export function createLocationInspector(opts) {
       </details>`;
     }).join("");
     root.querySelector(".li-results").innerHTML = `
-      <div class="li-summary"><b>${measuredTotal}</b> of ${lenses.length} layers measured here${hiddenMissing && !showMissing ? ` · ${hiddenMissing} no-data hidden` : ""}</div>
+      <div class="li-summary"><b>${measuredTotal}</b> of ${lensList.length} layers measured here${hiddenMissing && !showMissing ? ` · ${hiddenMissing} no-data hidden` : ""}</div>
       ${activeHtml(cell)}
       ${body || `<div class="li-empty">No layer matches “${esc(query)}” at this location.</div>`}
       <p class="li-note">Values describe ${root._liApproximate ? "the nearest measured hex to the reference point" : "the containing/reference hex cell"}, not an exact address or a whole commune/EPCI/IRIS. “No data” means unavailable, suppressed or outside source coverage; it is not zero unless the lens definition says so. Rankings compare measured hex cells, highest raw value first.</p>`;
@@ -264,7 +267,7 @@ export function createLocationInspector(opts) {
       root.addEventListener("click", (e) => {
         const row = e.target.closest("[data-lens]");
         if (!row) return;
-        const lens = lenses.find((l) => l.id === row.dataset.lens);
+        const lens = availableLenses().find((l) => l.id === row.dataset.lens);
         if (!lens) return;
         opts.onPick?.(lens);
       });

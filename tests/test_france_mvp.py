@@ -77,6 +77,16 @@ def test_committed_world_contract():
     assert 9000 < n < 20000
 
 
+def test_lens_index_contract():
+    index = web("lens_index.json")
+    assert len(index["lenses"]) >= 300
+    assert all("values" not in lens and "encoding" not in lens for lens in index["lenses"])
+    assert all("series" not in lens.get("time", {}) for lens in index["lenses"])
+    files = {lens["data_file"] for lens in index["lenses"]}
+    assert {"road_safety", "education_depth", "lycee_outcomes", "lycee_pro_outcomes", "election_geography"} <= files
+    assert len(web("lenses.json")["lenses"]) < len(index["lenses"])
+
+
 def test_committed_france_core_contract():
     cities = web("cities.json")
     nation = web("nation.json")
