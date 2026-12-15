@@ -260,7 +260,7 @@ export async function mount(ctx) {
       ${pollTrend(series, trendCandidates)}
       <p class="adv-note">${series.length} wave${series.length > 1 ? "s" : ""} for this exact institute/hypothesis label. No unlike institutes or hypotheses are averaged.</p>
       <div class="elx-pollbars">${rows.map((r) => { const c = byCandidate.get(r.candidateId); return `<div class="elx-pollrow"><span>${esc(c ? fullName(c) : r.candidateId)}</span><div><i style="width:${(r.value / max) * 100}%;background:${colorFor(r.candidateId)}"></i></div><b>${r.value.toFixed(1)}%</b></div>`; }).join("")}</div>
-      <div class="elx-polllinks"><a href="${esc(latest.p.noticeUrl)}" target="_blank" rel="noopener">Official polling-commission notice</a>${latest.p.reportUrl ? ` · <a href="${esc(latest.p.reportUrl)}" target="_blank" rel="noopener">Institute report</a>` : ""}</div>
+      ${latest.p.noticeUrl || latest.p.reportUrl ? `<div class="elx-polllinks">${latest.p.noticeUrl ? `<a href="${esc(latest.p.noticeUrl)}" target="_blank" rel="noopener">Official polling-commission notice</a>` : ""}${latest.p.noticeUrl && latest.p.reportUrl ? " · " : ""}${latest.p.reportUrl ? `<a href="${esc(latest.p.reportUrl)}" target="_blank" rel="noopener">Institute report</a>` : ""}</div>` : ""}
       <p class="adv-note">Publication of electoral polling is legally restricted immediately before and during each round; the implementation must freeze updates then.</p>`;
   }
 
