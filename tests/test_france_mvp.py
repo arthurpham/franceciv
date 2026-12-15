@@ -852,7 +852,8 @@ def test_election_2027_contract():
     source_ids = set(data["sources"])
     assert all(sid in source_ids for m in measures for sid in m["sourceIds"])
     assert len(data["polls"]) >= 50
-    assert all(p.get("noticeUrl") and p.get("sampleSize") for p in data["polls"])
+    assert all(p.get("sampleSize") and p.get("fieldworkStart") and p.get("fieldworkEnd") for p in data["polls"])
+    assert all(p.get("noticeUrl") or p.get("reportUrl") for p in data["polls"])
     assert data["sponsorships"]["status"] == "awaiting_official_2027_feed"
     ref = data["sponsorships"]["reference2022"]
     arthaud = next(r for r in ref if r["candidate"] == "ARTHAUD Nathalie")

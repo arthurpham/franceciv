@@ -31,6 +31,9 @@ jobs:
           fi
           title="Franceciv data refresh due"
           existing=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          # The repository may not yet contain the optional label; create it idempotently rather
+          # than failing after the freshness report itself has succeeded.
+          gh label create data --color 0e8a16 --description "Data freshness and refresh automation" --force
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body-file freshness-report.md
           else
