@@ -33,10 +33,10 @@ class FrenchHousingHistory(Source):
         homepage="https://www.data.gouv.fr/datasets/prix-immobilier-par-commune-ventes-2014-a-2025-dvf-millesime-2026",
         license="Licence Ouverte 2.0 (Etalab)",
         description="Annual median sale price per square metre and sale counts by commune for 2014–2025, for existing dwellings. Terralyse groups "
-        "DVF lines by transaction, filters dwellings to 20–500 m² and €1,000–50,000/m², excludes new-build sales, and does not publish a median below five sales; sparse commune coverage is intentional "
+        "DVF lines by transaction, filters dwellings to 20–500 m² and up to €50,000/m², excludes new-build sales, and does not publish a median below five sales. Since the 21 December 2026 revision, the low-price cutoff is one third of the commune median, bounded to €300–€1,000/m²; the preceding file used a fixed €1,000/m² cutoff. Sparse commune coverage is intentional "
         "missingness rather than zero-priced housing. Municipal-arrondissement rows in Paris, Lyon and Marseille are aggregated "
         "back to their parent communes with transaction-count weights. That arrondissement detail begins in 2021, so the three parent communes have no earlier annual rows. DVF excludes Alsace-Moselle and Mayotte.",
-        used_for=["Housing-price history lens, exposed for 2021–2025"],
+        used_for=["Housing-price history lens; all 2014–2025 years after the adaptive-cutoff revision"],
     )
 
     def fetch(self, force=False):
@@ -88,12 +88,14 @@ class FrenchHousingHistory(Source):
                     "apartment_price": number(row.get("prix_m2_median_appartement")),
                 })
                 years.add(year)
+        revised_method = any(int(year) >= 2021 and any(e["price"] < 1000 for e in group) for (code, year), group in entries.items())
         rows = defaultdict(dict)
         for (code, year), group in entries.items():
             rows[code][year] = self.combine(group)
         print(f"    {len(rows)} communes with annual price rows, {min(years)}–{max(years)}")
         return {
             "vintage": "Terralyse DVF commune annual series, sales 2014–2025, millésime 2026",
+            "method_version": "adaptive-price-floor" if revised_method else "fixed-price-floor",
             "_files": [FILE],
             "years": sorted(years),
             "communes": dict(rows),
