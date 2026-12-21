@@ -59,6 +59,9 @@ jobs:
         env:
           PYTHONPATH: .
         run: scripts/refresh_election.sh
+      - name: Summarize data changes
+        if: steps.due.outputs.run == 'true'
+        run: python scripts/summarize_election_refresh.py election-refresh-summary.md
       - name: Create or update refresh PR
         if: steps.due.outputs.run == 'true'
         env:
@@ -79,9 +82,8 @@ jobs:
           # This branch is owned by the automation and is regenerated from main on every run.
           git push --force origin "$BRANCH"
           existing=$(gh pr list --state open --head "$BRANCH" --json number --jq '.[0].number // empty')
-          summary="Automated Election 2027 refresh. Before March 2027 it runs weekly; from March 2027 it runs daily. Validation: pytest and pipeline check completed in [the workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
           if [ -n "$existing" ]; then
-            gh pr edit "$existing" --body "$summary"
+            gh pr edit "$existing" --body-file election-refresh-summary.md
           else
-            gh pr create --title "Election 2027 data refresh" --body "$summary" --base main --head "$BRANCH"
+            gh pr create --title "Election 2027 data refresh" --body-file election-refresh-summary.md --base main --head "$BRANCH"
           fi
