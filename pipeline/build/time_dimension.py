@@ -295,7 +295,7 @@ def build():
     mobility_series = ratio_series(world, grid, mig_other, mig_other_missing, mig_total, mig_total_missing, MIGRATION_YEARS)
     outside_migration_series = ratio_series(world, grid, mig_outside, mig_outside_missing, mig_total, mig_total_missing, MIGRATION_YEARS)
 
-    price_years = [y for y in housing_history["years"] if y >= 2021]
+    price_years = [y for y in housing_history["years"] if y >= 2021 or housing_history.get("method_version") == "adaptive-price-floor"]
     price_series = weighted_price_series(world, grid, housing_history["communes"], weights, price_years)
     climate_years = climate["annual_years"]
     temperature_series = climate_series(world, grid, proj, climate, "annual_temperature", climate_years, 2)
@@ -322,7 +322,7 @@ def build():
     election_method = ("Definitive commune vote counts are summed to departments, then shown at every hex in the department. "
                        "Both runoffs opposed Emmanuel Macron and Marine Le Pen, so vote shares are directly comparable; colour scales stay fixed across years.")
     price_method = ("Terralyse commune medians are distributed over current commune polygons on a 1 km lattice and combined as a transaction-count-weighted mean, "
-                    "not as a true hex-level median. Terralyse excludes new-build sales and dwellings outside its 20–500 m² and €1,000–50,000/m² filters, and does not publish a commune median below five sales. Hex estimates based on fewer than five spatially allocated sales are likewise suppressed. Sparse commune coverage reflects too few usable sales and is null rather than zero. "
+                    "not as a true hex-level median. Terralyse excludes new-build sales and dwellings outside its 20–500 m² and €50,000/m² filters, and does not publish a commune median below five sales. Its revised low-price cutoff is one third of the commune median, bounded to €300–€1,000/m²; transitional files using the former fixed €1,000/m² cutoff expose only 2021–2025. Hex estimates based on fewer than five spatially allocated sales are likewise suppressed. Sparse commune coverage reflects too few usable sales and is null rather than zero. "
                     "DVF excludes Alsace-Moselle and Mayotte. Only 2021–2025 are exposed: pre-2021 rows include commune medians below the source's own €1,000/m² transaction floor, so they are not treated as the same measurement. Municipal-arrondissement detail for Paris, Lyon and Marseille is aggregated to parent communes; colour scales stay fixed across years.")
     climate_method = ("SIM2 reanalysis grid points are averaged inside each hex over metropolitan France. These are individual weather-year snapshots, "
                       "not climate normals, so year-to-year variability is part of the measurement; overseas departments are outside SIM2 coverage. Colour scales stay fixed across years.")
