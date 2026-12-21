@@ -7,7 +7,7 @@ from collections import defaultdict
 
 from ..core.source import Source, SourceInfo
 
-URL = "https://static.data.gouv.fr/resources/prix-immobilier-par-commune-ventes-2014-a-2025-dvf-millesime-2026/20261026-112727/prix-immobilier-communes-series-2014-2025.csv"
+URL = "https://www.data.gouv.fr/api/1/datasets/r/a3958671-427d-4f1f-b0d9-02b78449a304"
 FILE = "prix-immobilier-communes-series-2014-2025.csv"
 
 
