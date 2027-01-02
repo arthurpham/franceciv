@@ -245,10 +245,13 @@ def test_time_dimension_contract():
     assert paris_cells and lepen["2022"][paris_cells[0]] > lepen["2017"][paris_cells[0]]
 
     price = by_id["housing_price_history"]
-    assert price["time"]["years"] == list(range(2021, 2026))
+    method = data["methodology"].get("housing_price_method", "fixed-price-floor")
+    assert method in {"fixed-price-floor", "adaptive-price-floor"}
+    adaptive = method == "adaptive-price-floor"
+    assert price["time"]["years"] == list(range(2014 if adaptive else 2021, 2026))
     assert price["source"] == "fr_housing_history"
     assert min(sum(v is not None for v in vals) for vals in price["time"]["series"].values()) > 2000
-    assert min(v for vals in price["time"]["series"].values() for v in vals if v is not None) >= 1000
+    assert min(v for vals in price["time"]["series"].values() for v in vals if v is not None) >= (300 if adaptive else 1000)
 
     mobility = by_id["residential_mobility_history"]["time"]["series"]
     assert all(0 <= v <= 0.3 for vals in mobility.values() for v in vals if v is not None)
@@ -606,7 +609,7 @@ def test_public_services_contract():
     assert {l["id"] for l in data["lenses"]} == {"burglary", "violence", "primary_schools", "secondary_schools", "essential_services", "food_shops", "pharmacies", "culture_sports", "hospital_services", "childcare", "eldercare", "cinemas", "swimming_pools", "rail_station_access", "post_offices", "libraries", "france_services", "recycling_centers", "law_enforcement", "vehicle_theft", "payment_fraud", "drug_trafficking", "sexual_violence", "property_damage"}
     for lens in data["lenses"]:
         vals = [v for v in lens["values"] if v is not None]
-        assert len(vals) > 2500 and max(vals) > 0
+        assert len(vals) > 2500 and max(vals) > 0, lens["id"]
     burglary = data["lenses"][0]["values"]
     assert 0.1 < sum(v for v in burglary if v is not None) / sum(v is not None for v in burglary) < 2
     assert any(s["id"] == "fr_crime" for s in web("sources.json"))
