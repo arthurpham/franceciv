@@ -2,9 +2,11 @@
 
 import csv
 import hashlib
+import http.client
 import json
 import re
 import unicodedata
+import urllib.error
 import zipfile
 import zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -12,6 +14,7 @@ from collections import Counter
 from datetime import date, timedelta
 from io import TextIOWrapper
 
+from ..core.fetch import UnexpectedContentError
 from ..core.source import Source, SourceInfo
 
 API = "https://transport.data.gouv.fr/api/datasets"
@@ -333,6 +336,27 @@ class FrenchTransitFrequency(Source):
             raise ValueError(f"missing consolidated GTFS resources in transport catalog: {missing}")
         return found
 
+    def download_feed(self, rid, url, force):
+        name = f"gtfs_{rid}.zip"
+        try:
+            return self.download(url, name, force=force, expect_binary=True, require_public=True)
+        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException, UnexpectedContentError):
+            if not isinstance(rid, int) or rid <= 0:
+                raise
+            # The national portal links the validated snapshot even while the
+            # publisher is offline. Only accept this resource's own ZIP.
+            page = self.download(
+                f"https://transport.data.gouv.fr/resources/{rid}",
+                f"resource_{rid}.html", force=True, require_public=True,
+            )
+            host = "transport-data-gouv-fr-resource-history-prod.cellar-c2.services.clever-cloud.com"
+            pattern = rf'href="(https://{re.escape(host)}/{rid}/{rid}[.0-9]+\.zip)"'
+            archives = re.findall(pattern, page.read_text(encoding="utf-8"))
+            if not archives:
+                raise
+            print(f"    {rid}: publisher unavailable, using validated transport.data.gouv.fr archive")
+            return self.download(max(archives), name, force=force, expect_binary=True, require_public=True)
+
     def fetch(self, force=False):
         if force:
             self.download(API, "transport_catalog.json", force=True)
@@ -342,7 +366,7 @@ class FrenchTransitFrequency(Source):
         def one(item):
             rid, r = item
             try:
-                self.download(r["original_url"], f"gtfs_{rid}.zip", force=force, expect_binary=True, require_public=True)
+                self.download_feed(rid, r["original_url"], force)
                 return None
             except Exception as exc:
                 return (rid, str(exc))

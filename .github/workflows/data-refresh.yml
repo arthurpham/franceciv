@@ -48,8 +48,10 @@ jobs:
         env:
           PYTHONPATH: .
         run: |
-          if [ "${{ inputs.full }}" = "true" ] || [ ! -f data/interim/_world.json ]; then
-            uv run python -m pipeline all
+          if [ "${{ inputs.full }}" = "true" ] || [ ! -f data/interim/_world.json ] || [ -f data/interim/_partial_refresh ]; then
+            uv run python scripts/refresh_monthly.py
+            uv run pytest -q
+            uv run python -m pipeline check
           else
             scripts/refresh_high_frequency.sh
           fi
@@ -69,7 +71,7 @@ jobs:
           git commit -m "Refresh monthly high-frequency data"
           git push --force-with-lease origin "$BRANCH"
           existing=$(gh pr list --state open --head "$BRANCH" --json number --jq '.[0].number // empty')
-          summary="Automated monthly refresh of high-cadence sources (EV charging, mobile coverage, electricity, energy network, transit, water quality and housing history). Validation: pytest and pipeline check completed in the workflow."
+          summary="Automated monthly data refresh. ${REFRESH_NOTE:-All requested sources available.} Validation passed with pytest and the pipeline check."
           if [ -n "$existing" ]; then
             gh pr comment "$existing" --body "$summary"
           else

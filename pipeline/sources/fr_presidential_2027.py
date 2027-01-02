@@ -10,8 +10,8 @@ import urllib.request
 from ..core.source import Source, SourceInfo
 
 PRESITRACKER_URL = "https://raw.githubusercontent.com/fcroiseaux/presitracker2027-data/main/presitracker-data.json"
-SWIPE_PROGRAMS_URL = "https://static.data.gouv.fr/resources/programmes-presidentielle-2027-qui-a-publie-son-programme-quand-et-les-mesures-par-theme-swipe-your-president/20261125-112014/programmes-presidentielle-2027.csv"
-SWIPE_MEASURES_URL = "https://static.data.gouv.fr/resources/programmes-presidentielle-2027-qui-a-publie-son-programme-quand-et-les-mesures-par-theme-swipe-your-president/20261125-112023/mesures-des-programmes-par-theme.csv"
+SWIPE_PROGRAMS_URL = "https://www.data.gouv.fr/api/1/datasets/r/f659bac2-2259-4891-98de-85e53445cd3d"
+SWIPE_MEASURES_URL = "https://www.data.gouv.fr/api/1/datasets/r/a9e34f65-4a81-4fcb-b797-46cc271e88fd"
 PARRAINAGES_2022_URL = "https://static.data.gouv.fr/resources/parrainages-des-candidats-a-lelection-presidentielle-francaise-de-2022/20220307-183354/parrainagestotal.json"
 SWIPE_DATASET = "programmes-presidentielle-2027-qui-a-publie-son-programme-quand-et-les-mesures-par-theme-swipe-your-president"
 
