@@ -27,6 +27,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import zipfile
 from urllib.parse import urlparse
 from datetime import datetime, timezone
 from pathlib import Path
@@ -82,7 +83,11 @@ class OfflineError(RuntimeError):
 
 
 class UnexpectedContentError(RuntimeError):
-    """The server answered 200 but with an HTML page instead of the expected file."""
+    """The downloaded content does not match the expected file format."""
+
+
+class HTMLResponseError(UnexpectedContentError):
+    """A download endpoint served an HTML page instead of a file."""
 
 
 def _request(url: str, method: str = "GET", headers: dict | None = None) -> urllib.request.Request:
@@ -90,10 +95,10 @@ def _request(url: str, method: str = "GET", headers: dict | None = None) -> urll
 
 
 def _retryable(exc: BaseException) -> bool:
-    """True for transient failures: HTTP 5xx, connection problems and timeouts (not 4xx)."""
+    """Retry transfer failures, including truncated ZIPs. An invalid final ZIP remains fatal."""
     if isinstance(exc, urllib.error.HTTPError):
         return exc.code >= 500
-    return isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException))
+    return isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException, zipfile.BadZipFile))
 
 
 def url_exists(url: str, timeout: int = 30) -> bool:
@@ -140,7 +145,7 @@ def _fetch_to(url: str, tmp: Path, timeout: int, headers: dict | None, expect_bi
         length = resp.headers.get("Content-Length")
         identity = not resp.headers.get("Content-Encoding")
         if expect_binary and ctype.startswith("text/html"):
-            raise UnexpectedContentError(f"{url} returned an HTML page (Content-Type {ctype!r}), not a data file")
+            raise HTMLResponseError(f"{url} returned an HTML page (Content-Type {ctype!r}), not a data file")
         with open(tmp, "wb") as out:
             while chunk := resp.read(1 << 20):
                 out.write(chunk)

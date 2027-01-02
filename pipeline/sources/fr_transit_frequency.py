@@ -369,6 +369,9 @@ class FrenchTransitFrequency(Source):
                 self.download_feed(rid, r["original_url"], force)
                 return None
             except Exception as exc:
+                if rid in CONSOLIDATED:
+                    # Preserve the exception type for the monthly outage policy.
+                    raise
                 return (rid, str(exc))
 
         items = list(self.resources().items())
@@ -377,8 +380,6 @@ class FrenchTransitFrequency(Source):
             for future in as_completed(futures):
                 error = future.result()
                 if error:
-                    if error[0] in CONSOLIDATED:
-                        raise RuntimeError(f"consolidated GTFS download failed: {error[0]}: {error[1]}")
                     failed.append(error)
         if failed:
             print(f"    warning: {len(failed)} supplemental GTFS downloads unavailable; coverage reduced")

@@ -1,4 +1,4 @@
-"""Refresh monthly data while preserving published layers during known provider outages."""
+"""Refresh monthly data while preserving published layers during provider outages."""
 
 import http.client
 import json
@@ -7,16 +7,11 @@ import sys
 import urllib.error
 
 from pipeline.__main__ import BUILDERS, BY_ID, cmd_build, cmd_fetch, cmd_process
-from pipeline.core.fetch import UnexpectedContentError
+from pipeline.core.fetch import HTMLResponseError
 from pipeline.core.paths import INTERIM, WEB_DATA
 
-# Only these providers have confirmed outages. All other errors remain fatal.
-OUTAGE_SOURCES = {
-    "fr_electricity", "fr_flood", "fr_hazards", "fr_risk_perimeters",
-    "fr_risk_zones", "fr_water_services",
-}
 NETWORK_ERRORS = (urllib.error.URLError, TimeoutError, ConnectionError,
-                  http.client.HTTPException, UnexpectedContentError)
+                  http.client.HTTPException, HTMLResponseError)
 PARTIAL = INTERIM / "_partial_refresh"
 
 
@@ -27,7 +22,9 @@ def plan(builders, unavailable):
     for name, mod in builders.items():
         if blocked.intersection(mod.REQUIRES):
             blocked.update(mod.PRODUCES)
-            retained.extend(mod.PRODUCES)
+            # Interims such as _world block downstream builders but are
+            # never published or needed by the remaining independent builds.
+            retained.extend(output for output in mod.PRODUCES if not output.startswith("_"))
         else:
             rebuild.append(name)
     return rebuild, retained
@@ -44,8 +41,6 @@ def refresh(sources, builders, *, incremental=False):
         try:
             cmd_fetch([sid], force=incremental)
         except NETWORK_ERRORS as exc:
-            if sid not in OUTAGE_SOURCES:
-                raise
             print(f"::warning::{sid} unavailable ({exc}). Keeping published data.")
             unavailable.add(sid)
 
@@ -77,6 +72,7 @@ def refresh(sources, builders, *, incremental=False):
     if retained and layout() != before:
         raise RuntimeError("Cannot reuse published layers after a map layout change")
     if retained:
+        PARTIAL.parent.mkdir(parents=True, exist_ok=True)
         PARTIAL.touch()
     else:
         PARTIAL.unlink(missing_ok=True)
