@@ -157,6 +157,9 @@ def check(web_dir):
     import json
     doc = json.loads((web_dir / "public_services.json").read_text())
     assert len(doc["lenses"]) == 24
+    for layer in doc["lenses"]:
+        present = [v for v in layer["values"] if v is not None]
+        assert len(present) > 2500 and max(present) > 0, layer["id"]
     vals = [v for v in doc["lenses"][0]["values"] if v is not None]
-    assert len(vals) > 2500 and max(vals) > 0.1
+    assert max(vals) > 0.1
     return [("PASS", f"public_services.json: 24 safety/school/equipment lenses over {len(vals)} cells")]

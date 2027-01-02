@@ -106,7 +106,7 @@ def resumable_download(source, url, rel_path, force=False):
         else:
             raise ConnectionError(f"could not complete resumable download: {url}")
         if not zipfile.is_zipfile(tmp):
-            raise ConnectionError(f"incomplete or invalid zip downloaded from {url}")
+            raise zipfile.BadZipFile(f"incomplete or invalid zip downloaded from {url}")
         data = tmp.read_bytes()
         return hashlib.sha256(data).hexdigest(), len(data)
 

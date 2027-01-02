@@ -24,8 +24,6 @@ BUILDERS=(
   catalog
   trust
 )
-uv run python -m pipeline fetch "${SOURCES[@]}"
-uv run python -m pipeline process "${SOURCES[@]}"
-uv run python -m pipeline build "${BUILDERS[@]}" --force
+uv run python scripts/refresh_monthly.py "${SOURCES[*]}" "${BUILDERS[*]}"
 uv run pytest -q
 uv run python -m pipeline check

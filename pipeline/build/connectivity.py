@@ -133,7 +133,7 @@ def build():
         "unit": "share of connectable premises", "format": "pct", "scale": "linear",
         "domain": [percentile(vals, 2), percentile(vals, 98)], "ramp": RAMP, "higher_is": "neutral",
         "source": "fr_broadband",
-        "description": f"Fiber-to-the-home eligible premises as a share of all connectable premises, ARCEP reference date {broadband['date']}. Commune values are aggregated by map hex.",
+        "description": "Share of connectable premises eligible for fiber to the home, according to ARCEP. Commune counts are aggregated by map hex.",
         "values": vals,
     }
     ev_lens = {
