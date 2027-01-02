@@ -3,9 +3,10 @@
 import csv
 import re
 
+from ..core.fetch import read_manifest
 from ..core.source import Source, SourceInfo
 
-URL = "https://static.data.gouv.fr/resources/sites-references-dans-cartofriches/20261007-122232/friches-standard.csv"
+URL = "https://www.data.gouv.fr/api/1/datasets/r/74feb3ed-5f9f-4ef8-8fab-b0128d569a99"
 POINT = re.compile(r"POINT\s*\(([-0-9.]+)\s+([-0-9.]+)\)")
 
 
@@ -49,8 +50,12 @@ class FrenchBrownfields(Source):
         if len(rows) < 25_000 or skipped > len(rows) * 0.05:
             raise ValueError(f"unexpected Cartofriches coverage: {len(rows)} geocoded rows, {skipped} skipped")
         dates = sorted(r["updated"] for r in rows if r["updated"] and re.match(r"20\d\d", r["updated"]))
+        retrieved = read_manifest(self.id).get("friches-standard.csv", {}).get("retrieved")
+        vintage = "Cartofriches standardized export"
+        if retrieved:
+            vintage += f", retrieved {retrieved[:10]}"
         return {
-            "vintage": "Cartofriches standardized export, October 2026",
+            "vintage": vintage,
             "_files": ["friches-standard.csv"],
             "rows": rows,
             "statuses": statuses,
